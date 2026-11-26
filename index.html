@@ -551,6 +551,22 @@ function docOnlineSheet(d, i){
     '<button class="btn ghost" data-act="know:docpick" style="margin-top:8px">Save a copy to this phone</button>' +
     '<p class="meta" style="margin:10px 2px 0">' + esc(d.type) + ' · ' + esc(d.version) + '. ' + esc(d.note) + '</p>');
 }
+function docFetch(d, i){
+  toast('Loading the PDF…');
+  fetch(d.file, { cache: 'no-cache' }).then(function(res){
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return res.blob();
+  }).then(function(b){
+    if(b.size < 4000) throw new Error('empty file');
+    showPdf(b, d.title);
+  }).catch(function(){
+    // no copy on the phone and the app cannot reach the file
+    if(d.url){ docOnlineSheet(d, i); return; }
+    openSheet('<h3>' + esc(d.title) + '</h3>' +
+      '<p class="hint">This file has not been opened on this phone yet, and there is no connection to fetch it. Open it once with a signal and it stays available offline.</p>' +
+      '<button class="btn primary" data-act="know:doc:' + i + '">Try again</button>');
+  });
+}
 function docOpen(i){
   const d = docByIndex(i);
   if(!d) return;
@@ -562,7 +578,7 @@ function docOpen(i){
     }).catch(function(){ delete DOCS[key]; docOpen(i); });
     return;
   }
-  if(d.file){ window.open(d.file, '_blank', 'noopener'); return; }
+  if(d.file){ docFetch(d, i); return; }
   if(d.url){ docOnlineSheet(d, i); return; }
   pickDocSheet(d, i);
 }
@@ -1319,11 +1335,16 @@ function vKnow(p){
       '<p class="meta" style="margin:10px 2px 0">The policy PDFs are referenced in Docs; they are not bundled in this release.</p></div>';
   } else {
     const have = KB.docs.filter(function(d){ return DOCS[docKey(d)]; }).length;
-    const online = KB.docs.filter(function(d){ return d.url; }).length;
-    html += '<div class="cal ' + (have || online ? 'info' : 'stop') + '"><p class="ct">' + (have ? have + ' of ' + KB.docs.length + ' on this phone' : (online ? 'None saved, ' + online + ' open online' : 'No documents on this phone yet')) + '</p><p>' +
-      (have || online
-        ? 'Saved copies open offline. The ones marked Open online need a connection — save one to this phone and it works in flight mode.'
-        : 'These are PDFs. They are not shipped inside the app — add the ones you use and they stay on the phone, open offline, and survive a restart.') +
+    const bundled = KB.docs.filter(function(d){ return d.file; }).length;
+    const online = KB.docs.filter(function(d){ return d.url && !d.file; }).length;
+    const all = bundled >= KB.docs.length;
+    html += '<div class="cal info"><p class="ct">' + (all ? 'All ' + KB.docs.length + ' documents in the app'
+      : (have ? have + ' of ' + KB.docs.length + ' on this phone' : (bundled ? bundled + ' of ' + KB.docs.length + ' in the app' : 'No documents on this phone yet'))) + '</p><p>' +
+      (all || bundled
+        ? 'These open straight from the app and keep working with no signal once each file has been opened on this phone. A copy saved here stays even if the app is updated.'
+        : (have || online
+          ? 'Saved copies open offline. The ones marked Open online need a connection — save one to this phone and it works in flight mode.'
+          : 'These are PDFs. They are not shipped inside the app — add the ones you use and they stay on the phone, open offline, and survive a restart.')) +
       '</p></div>' +
       '<div class="list">' + KB.docs.map(function(d, i){
         const key = docKey(d);
@@ -1339,7 +1360,7 @@ function vKnow(p){
             : (remote ? '<span class="pill line">Open online</span>' : '<span class="pill grey">Add file</span>')) +
           '</button>';
       }).join('') + '</div>' +
-      '<p class="meta" style="margin:11px 2px 0">Tap a row: a saved PDF opens from the phone, a link opens in your browser, an empty row asks Files or iCloud for the PDF. To ship PDFs with the app, drop them in the <b>docs</b> folder and set <b>file</b> on that row in <b>kb.js</b>.</p>';
+      '<p class="meta" style="margin:11px 2px 0">Tap a row: ' + (bundled ? 'the PDF opens from the app, and once opened it works with no signal. ' : '') + 'A saved copy opens from the phone, a link opens in your browser, an empty row asks Files or iCloud for the PDF.</p>';
   }
   return html;
 }

@@ -166,23 +166,30 @@ so service knows who was on site and how to call back. They stay on the phone.
 
 ## Documents
 
-The Docs tab can read PDFs, but they are not shipped inside the app (they are tens of
-megabytes and the policy files change). Three ways to reach one, and a row can offer all
-three — a copy saved on the phone always wins, then a bundled file, then a link:
+All eleven PDFs ship in `docs/` and are served from the same GitHub Pages site as the app,
+so the link an installer taps never changes. Each row in `KB.docs` carries
+`file: 'docs/<fixed-name>.pdf'`; the fixed names are listed in `docs/README.txt`.
 
-- **Online link.** Set `url: 'https://…'` on the row and it shows *Open online*; tapping
-  opens the PDF in the browser. No download, no storage, always the current revision — but
-  it needs a connection, and the link must open without asking for a login.
-- **Add on the phone.** Tap any row, choose the PDF from Files or iCloud. It is copied into
-  the app's own storage, opens offline, and survives a restart. This is the path for a
-  technician who only needs two manuals.
-- **Ship them with the app.** Put the PDFs in a `docs/` folder next to `index.html`, then set
-  `file: 'docs/your-file.pdf'` on the matching row in `KB.docs`. Everyone who installs the
-  app gets them, and the row shows *Open* instead of *Add file*.
+**To publish a new revision:** overwrite the PDF, keeping the same file name, update the
+`version` text on that row in `kb.js`, then commit and push. That is the whole job — no new
+link, no new row, no rebuild. Installers see the new file the next time they open the app
+with a connection, because the service worker fetches `/docs/` network-first and only falls
+back to its cached copy when offline.
 
-A row with a link still offers *Save a copy to this phone* inside the sheet, which is how a
-technician makes a manual offline for a site with no signal. The Docs tab header always says
-how many are on the phone and how many open online.
+Resolution order when a row is tapped: a copy saved on that phone, then the shipped file,
+then an optional `url` fallback, then the Files/iCloud picker. So an installer who tapped
+*Save a copy* keeps their pinned copy; everyone else gets the current revision.
+
+Two consequences worth knowing:
+
+- **First open of each PDF needs a connection.** The app does not pre-download 66 MB on
+  install; the file is fetched when tapped and cached on the phone afterwards, so it opens
+  offline from then on.
+- **Saved copies are per phone.** Replacing a manual on the server cannot overwrite a copy a
+  technician pinned themselves. For a revision that must reach everyone, tell them to remove
+  their pinned copy (or reinstall the app) once.
+
+The Docs tab header states how many of the eleven are available, and each row shows *Open*.
 
 
 ## Editing the content
@@ -211,9 +218,8 @@ and its own `KB.playbooks` entry, and the family playbooks stay as the fallback.
   lifted from the portal's own drawings into `art.js`. Each opens at readable scale and
   pans sideways; fit-to-width shows the whole sheet. Where a drawing and the installation
   guide disagree, the guide wins. No PNG export yet.
-- **Document PDFs are not bundled.** The Docs tab opens any PDF already on the phone, but
-  the eleven files themselves have to be added by hand or dropped into `docs/` (see
-  *Documents* above). Only titles and versions ship with the app.
+- **Document PDFs ship in `docs/`, 66 MB total.** They are fetched on first tap rather than
+  pre-downloaded, so the first view of each manual needs a connection; after that it opens offline. Only titles and versions ship inside `kb.js`.
 - **No cloud sync.** A job lives on the phone that made it. Two technicians do not see
   each other's jobs, and a deleted home screen icon deletes its records.
 - **iOS storage can be reclaimed.** If the icon goes unused for weeks, iOS may clear the

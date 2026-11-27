@@ -131,7 +131,8 @@ from a file, and the offline cache will not register — that is why hosting is 
 **Install** — a five-stage, 34-step commissioning checklist. The wording adapts to the
 chosen model and battery: pick "no battery" and the battery steps disappear, the DC
 maximum becomes 600 V or 1,000 V DC, and the mounting mass changes. Each step takes a
-tick, a note and a photo. Finishing builds a text record you can share or email to service.
+tick, a note and a photo. Finishing builds a record you can send three ways: as a PDF, as
+text, or by email.
 
 **Troubleshoot** — pick the inverter and the symptom, and the app filters 16 playbooks to
 the ones that fit that model and battery. Each check can be answered OK / Problem /
@@ -163,6 +164,28 @@ The sun icon in the header toggles sunlight mode: higher contrast, slightly larg
 for reading outdoors. The person icon opens **Your details** — name, company, email, phone
 and licence. Those lines are stamped onto every escalation and every commissioning record,
 so service knows who was on site and how to call back. They stay on the phone.
+
+## The PDF sheet
+
+The commissioning record and the escalation pack can each leave the phone as one PDF that
+carries the readings, the checks and the photos taken inside the app.
+
+- **Built on the phone.** No library, no server: the page layout, the type and the JPEG
+  photos are written into the file by the app itself (`pdfBuild` in `index.html`). A full
+  34-step sheet with ten photos is roughly 2 MB.
+- **Only app photos.** The photos in the sheet are the ones taken for that step in the
+  app. Nothing is read from the phone's photo library.
+- **Sent through the share sheet.** `Send the PDF` hands the file to iOS (`navigator.share`
+  with the file attached), so it can go by Mail, message, WhatsApp or into Files. On a
+  desktop browser the same button downloads it instead.
+- **Layout.** A4. Teal header with the mark, the document title, the job reference and the
+  date; a status line (complete or incomplete); site and equipment table; steps checked,
+  photos and notes counts; then each stage with a tick, the step wording, the note in
+  italics and the photo under it with a caption; a list of steps not verified on site;
+  signature and date lines. Escalations get the alarm code callout, the readings table,
+  every check with its OK / Problem / Not checked result, and what support asked for.
+- **Email still sends text.** `mailto:` cannot carry an attachment. Share or save the PDF
+  first, then attach it in Mail.
 
 ## Documents
 
@@ -213,7 +236,11 @@ and its own `KB.playbooks` entry, and the family playbooks stay as the fallback.
 
 ## Deliberate limits in this build
 
-- **No PDF export yet.** The commissioning record goes out as text; photos stay on the device.
+- **The PDF is a record, not a form.** It prints what was recorded on the phone. It does
+  not sign, does not sync and cannot be edited after it leaves; reopen the job to change
+  anything and send a fresh copy.
+- **Sharing needs a real browser surface.** The share sheet works in Safari and on the
+  installed icon. Inside some in-app browsers the file falls back to a download instead.
 - **The schematics are aids, not the manual.** All eight are in the app as vector art,
   lifted from the portal's own drawings into `art.js`. Each opens at readable scale and
   pans sideways; fit-to-width shows the whole sheet. Where a drawing and the installation

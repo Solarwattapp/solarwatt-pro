@@ -956,12 +956,12 @@ function vInstallDone(job){
 
   html += '<div class="sec" style="margin-top:16px">' +
     '<div class="sec-h"><h2>Send the sheet</h2></div>' +
-    '<button class="btn primary" data-act="inst:share">' + ico('share') + 'Share as text</button>' +
-    '<div class="btn-row" style="margin-top:8px">' +
-      '<button class="btn ghost slim" data-act="inst:copy">Copy</button>' +
+    '<button class="btn primary" data-act="inst:pdf">' + ico('share') + 'Send the PDF</button>' +
+    '<p class="meta" style="margin:9px 2px 0">One file with the record and the ' + photos + ' photo' + (photos === 1 ? '' : 's') + ' you took. Share opens the phone sheet, so it can go by Mail, message or into Files.</p>' +
+    '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn ghost slim" data-act="inst:share">Share as text</button>' +
       '<button class="btn ghost slim" data-act="inst:email">Email service</button>' +
     '</div>' +
-    '<p class="meta" style="margin:10px 2px 0">A PDF export is on the roadmap. For now the sheet goes out as text and the photos stay on the phone.</p>' +
   '</div>';
 
   html += '<div class="sec">' +
@@ -1179,9 +1179,10 @@ function packFields(){
 /* the buttons that send the pack away */
 function packSend(){
   return '<div class="sec">' +
-    '<button class="btn primary" data-act="fix:share">' + ico('share') + 'Share the escalation</button>' +
-    '<div class="btn-row" style="margin-top:8px">' +
-      '<button class="btn ghost slim" data-act="fix:copy">Copy</button>' +
+    '<button class="btn primary" data-act="fix:pdf">' + ico('share') + 'Send the PDF</button>' +
+    '<p class="meta" style="margin:9px 2px 0">' + (S.fix.photo ? 'The readings, the checks and the photo, in one file.' : 'The readings and the checks in one file. A photo of the display makes the case much faster to accept.') + '</p>' +
+    '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn ghost slim" data-act="fix:share">Share as text</button>' +
       '<button class="btn ghost slim" data-act="fix:email">Email support</button>' +
     '</div>' +
     '<button class="btn ghost slim" style="margin-top:8px" data-act="fix:save">Save as a job</button>' +
@@ -1535,6 +1536,11 @@ document.addEventListener('click', function(e){
       jamNow(); S.screen = 'instDone'; render(); return;
     }
     if(b === 'reopen'){ const job = currentJob(); if(!job) return; job.closed = false; jamNow(); S.screen = 'instRun'; render(); return; }
+    if(b === 'pdf'){
+      const job = currentJob();
+      if(job) pdfSend(pdfSpecCommission(job), 'SOLARWATT-commissioning-' + pdfSlug(job.site) + '-' + pdfStamp(job.created) + '.pdf');
+      return;
+    }
     if(b === 'share'){ const job = currentJob(); if(job) doShare('Commissioning record — ' + (job.site || 'site'), sheetText(job)); return; }
     if(b === 'copy'){ const job = currentJob(); if(job) doCopy(sheetText(job)); return; }
     if(b === 'email'){ const job = currentJob(); if(job) doMail('Commissioning record — ' + (job.site || 'site'), sheetText(job)); return; }
@@ -1605,6 +1611,16 @@ document.addEventListener('click', function(e){
     }
     if(b === 'escshow'){ S.fix.forceEsc = true; render(true); return; }
     if(b === 'photo'){ S.photoTarget = { type: 'fix' }; $('#fileIn').click(); return; }
+    if(b === 'pdf'){
+      const src = {
+        id: 'LIVE', created: new Date().toISOString(), type: 'fault',
+        site: S.fix.site || '', model: S.fix.model, battOn: S.fix.batt,
+        me: S.me,
+        fault: { pb: S.fix.pb, alarm: S.fix.escAlarm || S.fix.alarmCode || null, cat: S.fix.cat, ans: S.fix.ans, r: S.fix.r, photo: S.fix.photo }
+      };
+      pdfSend(pdfSpecEscalation(src), 'SOLARWATT-escalation-' + pdfSlug(src.site || (S.fix.escAlarm || '') || 'site') + '-' + pdfStamp() + '.pdf');
+      return;
+    }
     if(b === 'share'){ doShare('Escalation — ' + (S.fix.site || S.fix.escAlarm || S.fix.model), escText()); return; }
     if(b === 'copy'){ doCopy(escText()); return; }
     if(b === 'email'){ doMail('[Field] ' + (S.fix.site || S.fix.model) + ' — ' + (S.fix.escAlarm || (curPb() ? curPb().title : 'escalation')), escText()); return; }
@@ -1656,6 +1672,11 @@ document.addEventListener('click', function(e){
     }
   }
 
+  if(a === 'fault' && b === 'pdf'){
+    const j = jobById(el.getAttribute('data-id'));
+    if(j) pdfSend(pdfSpecEscalation(j), 'SOLARWATT-escalation-' + pdfSlug(j.site || (j.fault && j.fault.alarm) || 'site') + '-' + pdfStamp(j.created) + '.pdf');
+    return;
+  }
   if(a === 'fault' && b === 'share'){
     const j = jobById(el.getAttribute('data-id'));
     if(j) doShare('Escalation — ' + (j.site || j.model), faultJobText(j));
@@ -1774,10 +1795,607 @@ function openFaultJob(j){
     (r.notes ? '<p class="hint" style="margin-top:12px">' + esc(r.notes) + '</p>' : '') +
     (j.fault && j.fault.photo ? '<img src="' + j.fault.photo + '" alt="Fault photo" style="width:100%;border-radius:8px;margin-top:12px">' : '') +
     '<div style="height:14px"></div>' +
-    '<button class="btn primary" data-act="fault:share" data-id="' + esc(j.id) + '" style="margin-bottom:8px">' + ico('share') + 'Share</button>' +
+    '<button class="btn primary" data-act="fault:pdf" data-id="' + esc(j.id) + '" style="margin-bottom:8px">' + ico('share') + 'Send the PDF</button>' +
+    '<button class="btn ghost" data-act="fault:share" data-id="' + esc(j.id) + '" style="margin-bottom:8px">Share as text</button>' +
     '<button class="btn danger" data-act="jobs:del:' + esc(j.id) + '" style="margin-bottom:8px">Delete</button>' +
     '<button class="btn ghost" data-act="sheet:no">Close</button>';
   openSheet(html);
+}
+
+/* ============================================================
+   PDF — the record as one file, photos inside
+   Hand-written writer: no library, no server, works offline.
+   ============================================================ */
+const PDF_LOGO_URI = 'data:image/jpeg;base64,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';
+
+const PDFC = {
+  teal: [0.024, 0.263, 0.286],
+  teal2: [0.010, 0.150, 0.160],
+  ink: [0.105, 0.125, 0.140],
+  grey: [0.400, 0.440, 0.455],
+  line: [0.845, 0.875, 0.870],
+  paper: [0.952, 0.964, 0.958],
+  rust: [0.600, 0.180, 0.145],
+  green: [0.100, 0.390, 0.270],
+  amber: [0.520, 0.340, 0.040],
+  white: [1, 1, 1]
+};
+
+const PDF_W = {
+  ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278,
+  ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
+  'A': 667, 'B': 667, 'C': 722, 'D': 722, 'E': 667, 'F': 611, 'G': 778, 'H': 722, 'I': 278, 'J': 500, 'K': 667, 'L': 556, 'M': 833, 'N': 722, 'O': 778, 'P': 667, 'Q': 778, 'R': 722, 'S': 667, 'T': 611, 'U': 722, 'V': 667, 'W': 944, 'X': 667, 'Y': 667, 'Z': 611,
+  '[': 278, '\\': 278, ']': 278, '^': 469, '_': 556, '`': 333,
+  'a': 556, 'b': 556, 'c': 500, 'd': 556, 'e': 556, 'f': 278, 'g': 556, 'h': 556, 'i': 222, 'j': 222, 'k': 500, 'l': 222, 'm': 833, 'n': 556, 'o': 556, 'p': 556, 'q': 556, 'r': 333, 's': 500, 't': 278, 'u': 556, 'v': 500, 'w': 722, 'x': 500, 'y': 500, 'z': 500,
+  '{': 334, '|': 260, '}': 334, '~': 584
+};
+for(let _pi = 0; _pi < 10; _pi++){ PDF_W[String(_pi)] = 556; }
+
+function pdfChW(ch){ const w = PDF_W[ch]; return w === undefined ? 560 : w; }
+function pdfTw(s, size, bold){
+  s = String(s == null ? '' : s);
+  let w = 0;
+  for(let i = 0; i < s.length; i++){ w += pdfChW(s.charAt(i)); }
+  return w / 1000 * size * (bold ? 1.05 : 1);
+}
+function pdfEsc(s){ return String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }
+function pdfCp(s){
+  s = String(s == null ? '' : s).replace(/\r/g, '').replace(/\t/g, ' ').replace(/[\u2010\u2011]/g, '-');
+  let out = '';
+  for(let i = 0; i < s.length; i++){
+    const ch = s.charAt(i), c = s.charCodeAt(i);
+    if(ch === '\n'){ out += ' '; continue; }
+    if(c < 32){ out += ' '; continue; }
+    if(c < 127){ out += ch; continue; }
+    const map = { '\u00b7': '\xB7', '\u2014': '\x97', '\u2013': '\x96', '\u2018': '\x91', '\u2019': '\x92', '\u201c': '\x93', '\u201d': '\x94', '\u2026': '\x85', '\u00b0': '\xB0', '\u00b1': '\xB1', '\u00d7': '\xD7', '\u2022': '\x95', '\u20ac': '\x80' };
+    if(map[ch] !== undefined){ out += map[ch]; continue; }
+    if(c >= 160 && c <= 255){ out += ch; continue; }
+    out += '?';
+  }
+  return out;
+}
+function pdfWrap(s, size, bold, maxw){
+  const lines = [];
+  String(s == null ? '' : s).split('\n').forEach(function(par){
+    const words = par.replace(/\s+/g, ' ').trim().split(' ');
+    if(!words.length || !words[0]){ lines.push(''); return; }
+    let cur = '';
+    words.forEach(function(w){
+      const t = cur ? cur + ' ' + w : w;
+      if(!cur || pdfTw(t, size, bold) <= maxw){ cur = t; }
+      else { lines.push(cur); cur = w; }
+    });
+    if(cur) lines.push(cur);
+  });
+  return lines;
+}
+function pdfShort(s, max){
+  s = String(s == null ? '' : s).trim();
+  if(s.length <= max) return s;
+  let cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(' ');
+  if(sp > max * 0.6){ cut = cut.slice(0, sp); }
+  return cut.replace(/[\s,.;:]+$/, '') + '\u2026';
+}
+function pdfJpegSize(b){
+  let i = 2;
+  while(i < b.length - 9){
+    if(b[i] !== 0xFF){ i++; continue; }
+    const m = b[i + 1];
+    if(m === 0xFF){ i++; continue; }
+    if(m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)){ i += 2; continue; }
+    if(m === 0xD9 || m === 0xDA) break;
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if(m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC){
+      return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+    }
+    i += 2 + len;
+  }
+  return { w: 1000, h: 750 };
+}
+function pdfU8Str(u8){
+  let out = '';
+  for(let i = 0; i < u8.length; i += 4096){
+    out += String.fromCharCode.apply(null, Array.prototype.slice.call(u8, i, Math.min(i + 4096, u8.length)));
+  }
+  return out;
+}
+
+function pdfBuild(spec){
+  const W = 595.28, H = 841.89, M = 46, CW = W - M * 2;
+  const pages = [], imgs = [];
+  let pg = null, y = 0;
+
+  const n = function(v){ return String(Math.round(v * 100) / 100); };
+  const fill = function(c){ return n(c[0]) + ' ' + n(c[1]) + ' ' + n(c[2]) + ' rg'; };
+  const strk = function(c, w){ return n(c[0]) + ' ' + n(c[1]) + ' ' + n(c[2]) + ' RG ' + n(w) + ' w'; };
+
+  function rect(x, yt, w, h, c, sw){
+    if(sw){ pg.ops.push(strk(c, sw) + ' ' + n(x) + ' ' + n(H - yt - h) + ' ' + n(w) + ' ' + n(h) + ' re S'); }
+    else { pg.ops.push(fill(c) + ' ' + n(x) + ' ' + n(H - yt - h) + ' ' + n(w) + ' ' + n(h) + ' re f'); }
+  }
+  function rr(x, yt, w, h, r, c){
+    const k = 0.5523 * r, x2 = x + w, yb = H - yt - h, yto = H - yt;
+    pg.ops.push(fill(c) + ' ' +
+      n(x + r) + ' ' + n(yb) + ' m ' +
+      n(x2 - r) + ' ' + n(yb) + ' l ' +
+      n(x2 - r + k) + ' ' + n(yb) + ' ' + n(x2) + ' ' + n(yb + r - k) + ' ' + n(x2) + ' ' + n(yb + r) + ' c ' +
+      n(x2) + ' ' + n(yto - r) + ' l ' +
+      n(x2) + ' ' + n(yto - r + k) + ' ' + n(x2 - r + k) + ' ' + n(yto) + ' ' + n(x2 - r) + ' ' + n(yto) + ' c ' +
+      n(x + r) + ' ' + n(yto) + ' l ' +
+      n(x + r - k) + ' ' + n(yto) + ' ' + n(x) + ' ' + n(yto - r + k) + ' ' + n(x) + ' ' + n(yto - r) + ' c ' +
+      n(x) + ' ' + n(yb + r) + ' l ' +
+      n(x) + ' ' + n(yb + r - k) + ' ' + n(x + r - k) + ' ' + n(yb) + ' ' + n(x + r) + ' ' + n(yb) + ' c h f');
+  }
+  function seg(x1, y1, x2, y2, c, w){
+    pg.ops.push(strk(c, w) + ' ' + n(x1) + ' ' + n(H - y1) + ' m ' + n(x2) + ' ' + n(H - y2) + ' l S');
+  }
+  function txt(s, x, yt, size, font, c, ls){
+    const cp = pdfCp(s);
+    pg.ops.push(fill(c) + ' BT /' + font + ' ' + n(size) + ' Tf ' + (ls ? n(ls) + ' Tc ' : '') + n(x) + ' ' + n(H - yt - size * 0.76) + ' Td (' + pdfEsc(cp) + ') Tj ET' + (ls ? ' 0 Tc' : ''));
+  }
+  function txtR(s, xr, yt, size, font, c, ls){
+    const cp = pdfCp(s);
+    txt(cp, xr - pdfTw(cp, size, font === 'F2') - (ls ? ls * cp.length : 0), yt, size, font, c, ls);
+  }
+  function addImg(uri){
+    const cut = String(uri).indexOf(',');
+    const bin = atob(cut > -1 ? String(uri).slice(cut + 1) : String(uri));
+    const u8 = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++){ u8[i] = bin.charCodeAt(i); }
+    const d = pdfJpegSize(u8);
+    const rec = { name: 'Im' + (imgs.length + 1), data: u8, w: d.w, h: d.h };
+    imgs.push(rec);
+    return rec;
+  }
+  function placeImg(rec, x, yt, w, h){
+    if(pg.imgs.indexOf(rec.name) < 0) pg.imgs.push(rec.name);
+    pg.ops.push('q ' + n(w) + ' 0 0 ' + n(h) + ' ' + n(x) + ' ' + n(H - yt - h) + ' cm /' + rec.name + ' Do Q');
+  }
+
+  const SOFT = [0.76, 0.85, 0.83];
+  function pageFirst(){
+    pg = { ops: [], imgs: [] };
+    pages.push(pg);
+    rect(0, 0, W, 108, PDFC.teal);
+    rect(0, 104, W, 4, PDFC.teal2);
+    placeImg(addImg(PDF_LOGO_URI), M, 30, 32, 32);
+    txt('SOLARWATT PRO', M + 44, 32, 7.6, 'F2', SOFT, 2.2);
+    txt(spec.title, M + 44, 46, 17.5, 'F2', PDFC.white);
+    txt(spec.subtitle || '', M + 44, 74, 8.6, 'F1', SOFT);
+    txtR('REF ' + (spec.ref || ''), W - M, 32, 7.4, 'F2', SOFT, 1.4);
+    txtR(spec.date || '', W - M, 48, 9, 'F1', PDFC.white);
+    txtR('Prepared with SOLARWATT PRO', W - M, 74, 7.2, 'F1', SOFT);
+    y = 134;
+  }
+  function pageNext(){
+    pg = { ops: [], imgs: [] };
+    pages.push(pg);
+    txt('SOLARWATT PRO', M, 30, 7.2, 'F2', PDFC.teal, 2.0);
+    txt(String(spec.title).toUpperCase(), M, 42, 8, 'F1', PDFC.grey);
+    txtR(spec.ref ? 'REF ' + spec.ref : '', W - M, 42, 8, 'F1', PDFC.grey);
+    rect(M, 51, CW, 0.6, PDFC.line);
+    y = 72;
+  }
+  function need(h){ if(y + h > H - 76) pageNext(); }
+
+  function statusBar(){
+    const ok = spec.status === 'ok', c = ok ? PDFC.green : PDFC.amber;
+    const lines = pdfWrap(spec.intro, 8, false, CW - 36);
+    const h = 24 + lines.length * 11;
+    rr(M, y, CW, h, 3, ok ? [0.945, 0.968, 0.955] : [0.982, 0.958, 0.920]);
+    rect(M, y + 0.5, 3, h - 1, c);
+    txt(ok ? 'COMPLETE' : 'INCOMPLETE', M + 14, y + 8, 7.4, 'F2', c, 1.6);
+    lines.forEach(function(l, i){ txt(l, M + 14, y + 20 + i * 11, 8, 'F1', PDFC.ink); });
+    y += h + 18;
+  }
+  function metaGrid(rows){
+    for(let i = 0; i < rows.length; i += 2){
+      const pair = rows.slice(i, i + 2);
+      const lays = pair.map(function(r){ return pdfWrap(r[1], 8.8, false, CW / 2 - 18); });
+      let rowH = 24;
+      lays.forEach(function(l){ rowH = Math.max(rowH, 12 + l.length * 10.6); });
+      if(y + rowH > H - 76) pageNext();
+      pair.forEach(function(r, ci){
+        const x = M + ci * (CW / 2 + 8);
+        txt(String(r[0]).toUpperCase(), x, y, 6.5, 'F2', PDFC.grey, 0.7);
+        lays[ci].forEach(function(l, li){ txt(l, x, y + 11 + li * 10.6, 8.8, 'F1', PDFC.ink); });
+      });
+      y += rowH + 8;
+    }
+    y += 6;
+  }
+  function statStrip(items){
+    const gap = 8, w = (CW - gap * (items.length - 1)) / items.length, h = 42;
+    need(h + 16);
+    items.forEach(function(it, i){
+      const x = M + i * (w + gap);
+      rr(x, y, w, h, 3, PDFC.paper);
+      txt(String(it[0]).toUpperCase(), x + 9, y + 8, 6.2, 'F2', PDFC.grey, 0.5);
+      txt(String(it[1]), x + 9, y + 20, 10.5, 'F2', PDFC.ink);
+    });
+    y += h + 16;
+  }
+  function head(title, right){
+    need(44);
+    y += 4;
+    txt(String(title).toUpperCase(), M, y, 7.2, 'F2', PDFC.teal, 1.5);
+    if(right) txtR(right, W - M, y + 0.6, 7.2, 'F1', PDFC.grey);
+    rect(M, y + 12, CW, 0.6, PDFC.line);
+    y += 24;
+  }
+  function step(it){
+    const tx = M + 17, tw = CW - 17;
+    const lines = pdfWrap(it.text, 9.2, false, tw);
+    const noteL = it.note ? pdfWrap(it.note, 8, false, tw - 4) : [];
+    let ph = null;
+    if(it.photo){
+      const rec = addImg(it.photo);
+      let w = 246, hh = w * rec.h / rec.w;
+      if(hh > 156){ hh = 156; w = hh * rec.w / rec.h; }
+      ph = { rec: rec, w: w, h: hh };
+    }
+    const headH = Math.max(14, lines.length * 12 + (noteL.length ? 3 + noteL.length * 10.4 : 0));
+    /* if the photo only just misses the page, let it shrink rather than
+       push the whole step to a fresh page and leave a hole behind */
+    if(ph && y + headH + 8 + ph.h + 14 > H - 76){
+      const avail = (H - 76) - (y + headH) - 22;
+      if(avail >= 96){
+        const hh = Math.max(96, Math.floor(avail));
+        let ww = hh * ph.rec.w / ph.rec.h;
+        if(ww > 246){ ww = 246; }
+        ph = { rec: ph.rec, w: ww, h: ww * ph.rec.h / ph.rec.w };
+      }
+    }
+    const photoH = ph ? ph.h + 14 : 0;
+    need(headH + photoH + 8);
+    const by = y + 1;
+    if(it.done){
+      rect(M, by, 8, 8, PDFC.green);
+      seg(M + 1.7, by + 4.4, M + 3.4, by + 6.2, PDFC.white, 1.2);
+      seg(M + 3.4, by + 6.2, M + 6.4, by + 2.2, PDFC.white, 1.2);
+    } else {
+      rect(M, by, 8, 8, PDFC.line, 0.7);
+    }
+    lines.forEach(function(l, i){ txt(l, tx, y + i * 12, 9.2, 'F1', PDFC.ink); });
+    let yy = y + lines.length * 12;
+    if(noteL.length){
+      yy += 3;
+      noteL.forEach(function(l, i){ txt(l, tx, yy + i * 10.4, 8, 'F3', PDFC.grey); });
+      yy += noteL.length * 10.4;
+    }
+    if(ph){
+      yy += 8;
+      placeImg(ph.rec, tx, yy, ph.w, ph.h);
+      txt(it.photoCap || 'Photo', tx, yy + ph.h + 4, 6.8, 'F3', PDFC.grey);
+      yy += ph.h + 13;
+    }
+    y = yy + 9;
+  }
+  function check(it){
+    const m = { ok: ['OK', PDFC.green], bad: ['PROBLEM', PDFC.rust], skip: ['NOT CHECKED', PDFC.grey] }[it.ans] || ['NOT RECORDED', PDFC.grey];
+    const wx = M + 78, tw = CW - 78;
+    const lines = pdfWrap(it.text, 9, false, tw);
+    need(lines.length * 11.6 + 8);
+    txt(m[0], M, y + 1.5, 6.4, 'F2', m[1], 1.1);
+    lines.forEach(function(l, i){ txt(l, wx, y + i * 11.6, 9, 'F1', PDFC.ink); });
+    y += lines.length * 11.6 + 7;
+  }
+  function alarmBox(it){
+    const meanL = it.meaning ? pdfWrap(it.meaning, 8.4, false, CW - 30) : [];
+    const actL = it.action ? pdfWrap(it.action, 8, false, CW - 30) : [];
+    const h = 36 + (meanL.length ? 4 + meanL.length * 10.8 : 0) + (actL.length ? 10 + actL.length * 10.4 : 0) + 14;
+    need(h + 8);
+    rr(M, y, CW, h, 4, [0.982, 0.940, 0.925]);
+    rect(M, y + 0.5, 3.5, h - 1, PDFC.rust);
+    txt('ALARM CODE' + (it.cat ? '  ·  ' + String(it.cat).toUpperCase() : ''), M + 14, y + 9, 6.4, 'F2', PDFC.rust, 1.4);
+    txt(it.code, M + 14, y + 18, 14, 'F2', PDFC.rust);
+    let yy = y + 37;
+    if(meanL.length){ meanL.forEach(function(l, i){ txt(l, M + 14, yy + i * 10.8, 8.4, 'F1', PDFC.ink); }); yy += meanL.length * 10.8 + 5; }
+    actL.forEach(function(l, i){ txt(l, M + 14, yy + i * 10.4, 8, 'F3', PDFC.grey); });
+    y += h + 14;
+  }
+  function kvTable(pairs){
+    const colW = CW / 2;
+    for(let i = 0; i < pairs.length; i += 2){
+      if(y + 30 > H - 76) pageNext();
+      pairs.slice(i, i + 2).forEach(function(p, ci){
+        const x = M + ci * (colW + 8);
+        txt(String(p[0]).toUpperCase(), x, y, 6.4, 'F2', PDFC.grey, 0.6);
+        txt(p[1], x, y + 11, 9, 'F1', PDFC.ink);
+      });
+      y += 30;
+    }
+    y += 4;
+  }
+  function para(it){
+    if(it.head){
+      need(30);
+      txt(String(it.head).toUpperCase(), M, y, 6.6, 'F2', PDFC.grey, 0.9);
+      y += 13;
+    }
+    String(it.text).split('\n').forEach(function(par){
+      pdfWrap(par, 8.8, false, CW - 6).forEach(function(l){
+        need(13);
+        txt(l, M, y, 8.8, 'F1', PDFC.ink);
+        y += 12.2;
+      });
+    });
+    y += 6;
+  }
+  function shot(it){
+    const rec = addImg(it.photo);
+    let w = 300, h = w * rec.h / rec.w;
+    if(h > 205){ h = 205; w = h * rec.w / rec.h; }
+    need(h + 26);
+    placeImg(rec, M, y, w, h);
+    txt(it.cap || 'Photo', M, y + h + 4, 6.8, 'F3', PDFC.grey);
+    y += h + 20;
+  }
+  function signOff(){
+    need(76);
+    y += 8;
+    rect(M, y, 190, 0.6, PDFC.line);
+    rect(M + 240, y, 120, 0.6, PDFC.line);
+    txt('Technician signature', M, y + 4, 6.6, 'F1', PDFC.grey);
+    txt('Date', M + 240, y + 4, 6.6, 'F1', PDFC.grey);
+    y += 30;
+    const stamp = 'Prepared with SOLARWATT PRO ' + (KB.version || '') + ' · ' + (KB.released || '');
+    txt(stamp, M, y, 7, 'F1', PDFC.grey);
+  }
+
+  pageFirst();
+  if(spec.status && spec.intro) statusBar();
+  if(spec.meta && spec.meta.length) metaGrid(spec.meta);
+  if(spec.stats && spec.stats.length) statStrip(spec.stats);
+  (spec.items || []).forEach(function(it){
+    if(it.kind === 'step') step(it);
+    else if(it.kind === 'check') check(it);
+    else if(it.kind === 'alarm') alarmBox(it);
+    else if(it.kind === 'kv') kvTable(it.pairs);
+    else if(it.kind === 'para') para(it);
+    else if(it.kind === 'shot') shot(it);
+    else if(it.head) head(it.head, it.right);
+  });
+  signOff();
+
+  /* ---- objects ---- */
+  const bodies = [];
+  function reserve(){ bodies.push(''); return bodies.length; }
+  reserve();             // 1 catalog
+  reserve();             // 2 pages
+  const fR = reserve(), fB = reserve(), fI = reserve();
+  bodies[fR - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  bodies[fB - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  bodies[fI - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';
+
+  const imgNum = {};
+  imgs.forEach(function(im){
+    const num = reserve();
+    imgNum[im.name] = num;
+    bodies[num - 1] = '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>\nstream\n' +
+      pdfU8Str(im.data) + '\nendstream';
+  });
+
+  const kids = [];
+  pages.forEach(function(p, pi){
+    const ops = p.ops.slice();
+    ops.push('0.845 0.875 0.870 rg ' + n(M) + ' ' + n(62) + ' ' + n(CW) + ' 0.5 re f');
+    const left = 'SOLARWATT PRO · ' + (spec.foot || spec.title);
+    ops.push('0.4 0.44 0.455 rg BT /F1 6.8 Tf ' + n(M) + ' ' + n(55) + ' Td (' + pdfEsc(pdfCp(pdfShort(left, 96))) + ') Tj ET');
+    const right = 'Page ' + (pi + 1) + ' of ' + pages.length;
+    ops.push('0.4 0.44 0.455 rg BT /F1 6.8 Tf ' + n(W - M - pdfTw(right, 6.8, false)) + ' ' + n(55) + ' Td (' + pdfEsc(right) + ') Tj ET');
+
+    const body = ops.join('\n');
+    const cnum = reserve();
+    bodies[cnum - 1] = '<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream';
+
+    const xo = p.imgs.map(function(nm){ return '/' + nm + ' ' + imgNum[nm] + ' 0 R'; }).join(' ');
+    const pnum = reserve();
+    bodies[pnum - 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 ' +
+      fR + ' 0 R /F2 ' + fB + ' 0 R /F3 ' + fI + ' 0 R >>' + (xo ? ' /XObject << ' + xo + ' >>' : '') +
+      ' >> /Contents ' + cnum + ' 0 R >>';
+    kids.push(pnum + ' 0 R');
+  });
+
+  const info = reserve();
+  const now = new Date();
+  const two = function(v){ return (v < 10 ? '0' : '') + v; };
+  const stamp = 'D:' + now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds());
+  bodies[info - 1] = '<< /Title (' + pdfEsc(pdfCp(spec.title + ' — ' + (spec.foot || ''))) + ') /Author (' +
+    pdfEsc(pdfCp(spec.author || '')) + ') /Creator (SOLARWATT PRO) /Producer (SOLARWATT PRO) /CreationDate (' + stamp + ') >>';
+  bodies[0] = '<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >> >>';
+  bodies[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
+
+  let total = 0;
+  const chunks = [];
+  function put(s){
+    const a = new Uint8Array(s.length);
+    for(let i = 0; i < s.length; i++){ a[i] = s.charCodeAt(i) & 255; }
+    chunks.push(a);
+    total += a.length;
+  }
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const offs = [];
+  bodies.forEach(function(b, i){
+    offs[i + 1] = total;
+    put((i + 1) + ' 0 obj\n' + b + '\nendobj\n');
+  });
+  const xref = total;
+  let xs = 'xref\n0 ' + (bodies.length + 1) + '\n0000000000 65535 f \n';
+  for(let i = 1; i <= bodies.length; i++){ xs += ('0000000000' + offs[i]).slice(-10) + ' 00000 n \n'; }
+  put(xs);
+  put('trailer\n<< /Size ' + (bodies.length + 1) + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+
+  const out = new Uint8Array(total);
+  let at = 0;
+  chunks.forEach(function(c){ out.set(c, at); at += c.length; });
+  return { bytes: out, pages: pages.length };
+}
+
+/* ---------- what goes into each sheet ---------- */
+function pdfSlug(s, max){
+  const t = String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return (t || 'site').slice(0, max || 26).replace(/-+$/, '');
+}
+function pdfStamp(iso){
+  const d = iso ? new Date(iso) : new Date();
+  const two = function(v){ return (v < 10 ? '0' : '') + v; };
+  return String(d.getFullYear()) + two(d.getMonth() + 1) + two(d.getDate());
+}
+function pdfSpecCommission(job){
+  const p = progressOf(job);
+  const me = meOf(job);
+  let photos = 0, notes = 0, open = [];
+  job.stages.forEach(function(g){
+    g.steps.forEach(function(s){
+      if(s.photo) photos++;
+      if(s.note) notes++;
+      if(!s.done) open.push(s.t);
+    });
+  });
+  const items = [];
+  job.stages.forEach(function(g){
+    const nd = g.steps.filter(function(s){ return s.done; }).length;
+    const np = g.steps.filter(function(s){ return s.photo; }).length;
+    items.push({
+      head: g.stage + '   ' + g.title,
+      right: nd + ' of ' + g.steps.length + ' checked' + (np ? ' · ' + np + ' photo' + (np > 1 ? 's' : '') : '')
+    });
+    g.steps.forEach(function(s, i){
+      items.push({
+        kind: 'step',
+        done: !!s.done,
+        text: s.t,
+        note: s.note || '',
+        photo: s.photo || '',
+        photoCap: 'Photo ' + (i + 1) + ' · ' + pdfShort(s.t, 46)
+      });
+    });
+  });
+  if(open.length){
+    items.push({ head: 'Not verified on site', right: open.length + ' step' + (open.length > 1 ? 's' : '') });
+    items.push({ kind: 'para', text: open.map(function(t){ return '• ' + t; }).join('\n') });
+  }
+  return {
+    title: 'Commissioning record',
+    subtitle: job.model + (job.battOn ? ' · ' + job.battModel : ' · no battery fitted'),
+    ref: String(job.id || '').slice(-6).toUpperCase(),
+    date: dayLabel(job.created),
+    status: p.done === p.tot ? 'ok' : 'warn',
+    intro: p.done === p.tot
+      ? 'Every step was checked on site. This sheet is the handover and warranty record for this system.'
+      : (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked. They are listed at the end so service knows what was not verified.',
+    meta: [
+      ['Site', job.site || 'Unnamed site'],
+      ['Inverter', job.model],
+      ['Battery', job.battOn ? job.battModel : 'None fitted'],
+      ['Commissioned', dayLabel(job.created) + (job.closedAt ? ' · closed ' + dayLabel(job.closedAt) : '')],
+      ['Technician', me.name || '—'],
+      ['Company', me.company || '—'],
+      ['Contact', [me.email, me.phone].filter(Boolean).join(' · ') || '—'],
+      ['Licence', me.licence || '—']
+    ],
+    stats: [
+      ['Steps checked', p.done + ' / ' + p.tot],
+      ['Photos', String(photos)],
+      ['Notes', String(notes)],
+      ['Status', p.done === p.tot ? 'Complete' : 'Open steps']
+    ],
+    items: items,
+    author: [me.name, me.company].filter(Boolean).join(' — '),
+    foot: 'Commissioning record · ' + (job.site || 'site')
+  };
+}
+function pdfSpecEscalation(src){
+  const f = src.fault || {}, r = f.r || {};
+  const pb = KB.playbooks.filter(function(x){ return x.id === f.pb; })[0] || null;
+  const code = f.alarm || r.alarm || '';
+  const al = code ? alarmByCode(code) : null;
+  const me = meOf(src);
+  const items = [];
+  if(code){
+    items.push({ kind: 'alarm', code: code, cat: al ? al[1] : '', meaning: al ? al[2] : '', action: al ? al[3] : '' });
+  }
+  items.push({ head: 'Readings on site' });
+  items.push({ kind: 'kv', pairs: [
+    ['Serial number', r.serial || '—'],
+    ['Firmware', r.fw || '—'],
+    ['DC string voltage', r.dcv || '—'],
+    ['AC at terminals', r.acv || '—']
+  ] });
+  if(r.notes) items.push({ kind: 'para', head: 'What was seen', text: r.notes });
+  if(pb){
+    items.push({ head: 'Checks run on site', right: pb.title });
+    pb.checks.forEach(function(c, i){
+      items.push({ kind: 'check', text: c, ans: (f.ans || {})[i] || 'none' });
+    });
+    items.push({ kind: 'para', head: 'Support asked for', text: pb.escalate });
+  } else {
+    items.push({ kind: 'para', head: 'Support asked for', text: 'The readings above, so a case can be opened from the alarm code alone.' });
+  }
+  if(f.photo) items.push({ kind: 'shot', photo: f.photo, cap: 'Photo · display or rating label' });
+  return {
+    title: 'Technical escalation',
+    subtitle: (src.model || '') + (src.battOn === false ? ' · no battery' : src.battOn ? ' · with battery' : ''),
+    ref: String(src.id || '').slice(-6).toUpperCase(),
+    date: dayLabel(src.created),
+    status: null,
+    meta: [
+      ['Site', src.site || 'Not given'],
+      ['Inverter', src.model || '—'],
+      ['Battery', src.battOn ? 'On site' : 'None'],
+      ['Raised', dayLabel(src.created)],
+      ['Technician', me.name || '—'],
+      ['Company', me.company || '—'],
+      ['Contact', [me.email, me.phone].filter(Boolean).join(' · ') || '—'],
+      ['Licence', me.licence || '—']
+    ],
+    stats: [],
+    items: items,
+    author: [me.name, me.company].filter(Boolean).join(' — '),
+    foot: 'Technical escalation · ' + (src.site || code || 'site')
+  };
+}
+
+/* ---------- send it ---------- */
+let PDF_BUSY = false;
+async function pdfSend(spec, fname){
+  if(PDF_BUSY){ return; }
+  PDF_BUSY = true;
+  try{
+    const out = pdfBuild(spec);
+    const blob = new Blob([out.bytes], { type: 'application/pdf' });
+    const file = (typeof File !== 'undefined') ? new File([blob], fname, { type: 'application/pdf' }) : null;
+    if(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })){
+      try{
+        await navigator.share({ files: [file], title: spec.title, text: spec.title });
+        PDF_BUSY = false;
+        return;
+      }catch(err){
+        if(err && err.name === 'AbortError'){ PDF_BUSY = false; return; }
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
+    toast('PDF ready — ' + fname);
+  }catch(e){
+    toast('The PDF could not be built on this device');
+  }
+  PDF_BUSY = false;
+}
+
+/* small hook so the sheet can be built and inspected outside a tap
+   (used by the smoke test, and handy when debugging on a phone) */
+if(typeof window !== 'undefined'){
+  window.PDFSheet = { build: pdfBuild, commission: pdfSpecCommission, escalation: pdfSpecEscalation };
 }
 
 /* ---------- share / mail ---------- */

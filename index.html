@@ -208,8 +208,12 @@ textarea.input{min-height:82px;resize:vertical;line-height:1.45}
 .shotbar-f i{display:block;height:100%;background:var(--teal);border-radius:3px}
 .shotbar span{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .shotlist{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.shotrow{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border-bottom:1px solid var(--line2)}
+.shotrow{display:block;padding:13px 15px;border-bottom:1px solid var(--line2)}
 .shotrow:last-child{border-bottom:0}
+.shotmain{display:flex;align-items:flex-start;gap:11px}
+.shotpics{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0 37px}
+.shotc{flex:0 0 auto;font:600 11px/56px -apple-system,system-ui,sans-serif;color:var(--ink2);min-width:12px;text-align:right}
+.shotfull{font-size:11.5px;color:var(--ink2);margin:8px 0 0 37px;font-style:italic}
 .shotn{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--teal-soft);color:var(--teal2);
     font:600 12px/26px -apple-system,system-ui,sans-serif;text-align:center}
 .shotg{flex:1;min-width:0}
@@ -720,20 +724,48 @@ function progressOf(job){
   return { tot: tot, done: done, pct: tot ? Math.round(done / tot * 100) : 0 };
 }
 
-/* the fifteen installation photographs, held on the job by their official number */
+/* the fifteen installation photographs, held on the job by their official number.
+   Each number holds a list: a battery stack needs one photo per module label. */
 const SHOT_TOTAL = (function(){
   let n = 0;
   (KB.photoSheet ? KB.photoSheet.groups : []).forEach(function(g){ n += g.items.length; });
   return n;
 })();
+const SHOT_MAX = 12;
+
 function shotsOf(job){
   if(!job.photos15) job.photos15 = {};
   return job.photos15;
 }
+/* older jobs stored one string per number; read either as a list */
+function shotList(job, n){
+  const v = (job && job.photos15) ? job.photos15[n] : null;
+  if(!v) return [];
+  return Array.isArray(v) ? v.filter(Boolean) : [v];
+}
+function shotsPut(job, n, url, idx){
+  const a = shotList(job, n).slice();
+  if(typeof idx === 'number' && idx > -1 && idx < a.length) a[idx] = url;
+  else if(a.length < SHOT_MAX) a.push(url);
+  else return false;
+  shotsOf(job)[n] = a;
+  return true;
+}
+function shotsDrop(job, n, idx){
+  const a = shotList(job, n).slice();
+  if(typeof idx === 'number' && idx > -1) a.splice(idx, 1);
+  else a.length = 0;
+  if(a.length) shotsOf(job)[n] = a;
+  else if(job.photos15) delete job.photos15[n];
+}
 function shotsTaken(job){
-  const o = (job && job.photos15) || {};
   let n = 0;
-  KB.photoSheet.groups.forEach(function(g){ g.items.forEach(function(it){ if(o[it.n]) n++; }); });
+  KB.photoSheet.groups.forEach(function(g){ g.items.forEach(function(it){ if(shotList(job, it.n).length) n++; }); });
+  return n;
+}
+function shotsCount(job){
+  let n = 0;
+  KB.photoSheet.groups.forEach(function(g){ g.items.forEach(function(it){ n += shotList(job, it.n).length; }); });
   return n;
 }
 let saveT = null;
@@ -953,30 +985,41 @@ function findStep(job, k){
    closes the checklist and fills the report's photo section.
    ============================================================ */
 function vInstallShots(job){
-  const o = shotsOf(job);
   const taken = shotsTaken(job);
+  const count = shotsCount(job);
   const fromRun = S.shotsFrom === 'instRun';
   let html = '<div class="subh"><button class="back" data-act="inst:shotsBack"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>' + (fromRun ? 'Checklist' : 'Record') + '</button></div>' +
     '<h2 style="font-size:20px;line-height:1.25;margin:0 0 6px">' + esc(KB.photoSheet.title) + '</h2>' +
-    '<p class="meta" style="margin:0 0 10px">' + esc(KB.photoSheet.note) + ' · ' + SHOT_TOTAL + ' photographs</p>' +
+    '<p class="meta" style="margin:0 0 10px">' + esc(KB.photoSheet.note) + ' · ' + SHOT_TOTAL + ' sections' +
+      (count ? ' · ' + count + ' photo' + (count === 1 ? '' : 's') : '') + '</p>' +
     '<div class="shotbar"><div class="shotbar-f"><i style="width:' + Math.round(taken / SHOT_TOTAL * 100) + '%"></i></div><span>' + taken + ' of ' + SHOT_TOTAL + '</span></div>';
 
   KB.photoSheet.groups.forEach(function(g){
-    const gt = g.items.filter(function(it){ return o[it.n]; }).length;
+    const gt = g.items.filter(function(it){ return shotList(job, it.n).length; }).length;
     html += '<div class="sec" style="margin-top:20px">' +
       '<div class="sec-h"><h2>' + g.key + ' · ' + esc(g.title) + '</h2><span class="n">' + gt + ' of ' + g.items.length + '</span></div>';
     if(g.note) html += '<div class="cal esc" style="margin:0 0 10px"><p>' + esc(g.note) + '</p></div>';
     html += '<div class="shotlist">';
     g.items.forEach(function(it){
-      const p = o[it.n];
+      const list = shotList(job, it.n);
+      const full = list.length >= SHOT_MAX;
       html += '<div class="shotrow">' +
-        '<div class="shotn">' + it.n + '</div>' +
-        '<div class="shotg"><div class="shott">' + esc(it.t) + '</div><div class="shotd">' + esc(it.d) + '</div></div>' +
-        (p
-          ? '<div class="shotp"><img src="' + p + '" alt="Photo ' + it.n + '" data-act="shot:take:' + it.n + '">' +
-            '<button class="shotx" data-act="shot:del:' + it.n + '" aria-label="Remove photo ' + it.n + '">×</button></div>'
-          : '<button class="shotadd" data-act="shot:take:' + it.n + '" aria-label="Take photo ' + it.n + '">' +
-            '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.6 6.5l1.1-2h4.6l1.1 2"/></svg></button>') +
+        '<div class="shotmain">' +
+          '<div class="shotn">' + it.n + '</div>' +
+          '<div class="shotg"><div class="shott">' + esc(it.t) + '</div><div class="shotd">' + esc(it.d) + '</div></div>' +
+          (full
+            ? '<span class="shotc">' + list.length + '</span>'
+            : '<button class="shotadd" data-act="shot:take:' + it.n + '" aria-label="' + (list.length ? 'Add another photo for ' : 'Take photo ') + it.n + '">' +
+              '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.6 6.5l1.1-2h4.6l1.1 2"/></svg></button>') +
+        '</div>' +
+        (list.length
+          ? '<div class="shotpics">' + list.map(function(p, i){
+              return '<div class="shotp"><img src="' + p + '" alt="Photo ' + it.n + ' number ' + (i + 1) + '" data-act="shot:view:' + it.n + ':' + i + '">' +
+                '<button class="shotx" data-act="shot:del:' + it.n + ':' + i + '" aria-label="Remove photo ' + (i + 1) + ' for ' + it.n + '">×</button></div>';
+            }).join('') + '</div>' +
+            (full ? '<p class="shotfull">' + SHOT_MAX + ' photos already on this line — remove one to add another.</p>' : '') +
+            (list.length > 1 ? '<p class="shotfull">Tap a photo to look at it, or to replace it.</p>' : '')
+          : '') +
         '</div>';
     });
     html += '</div></div>';
@@ -986,7 +1029,7 @@ function vInstallShots(job){
     '<button class="btn primary" data-act="' + (fromRun ? 'inst:shotsBack' : 'inst:shotsDone') + '">' +
       (fromRun ? 'Back to the checklist' : 'Done — back to the record') + '</button>' +
     '<p class="meta" style="margin:10px 2px 0;text-align:center">' + (taken === SHOT_TOTAL
-      ? 'All ' + SHOT_TOTAL + ' photographs taken. The report is complete.'
+      ? 'All ' + SHOT_TOTAL + ' sections have their photos. ' + count + ' in the report.'
       : (SHOT_TOTAL - taken) + ' still to take. You can send the report without them, but service will ask for them.') + '</p>' +
   '</div>';
   return html;
@@ -1016,7 +1059,7 @@ function sheetText(job){
   });
   const photos = job.stages.reduce(function(n, g){ return n + g.steps.filter(function(s){ return s.photo; }).length; }, 0);
   lines.push('Photos on device: ' + photos);
-  lines.push('Installation photo checklist: ' + shotsTaken(job) + ' of ' + SHOT_TOTAL + (shotsTaken(job) < SHOT_TOTAL ? ' (INCOMPLETE)' : ''));
+  lines.push('Installation photo checklist: ' + shotsTaken(job) + ' of ' + SHOT_TOTAL + ' sections, ' + shotsCount(job) + ' photograph' + (shotsCount(job) === 1 ? '' : 's') + (shotsTaken(job) < SHOT_TOTAL ? ' (INCOMPLETE)' : ''));
   lines.push('Prepared with SOLARWATT PRO, ' + KB.version + ' (' + KB.released + ')');
   return lines.join('\n');
 }
@@ -1053,8 +1096,8 @@ function vInstallDone(job){
     '<button class="btn ' + (shots < SHOT_TOTAL ? 'primary' : 'ghost') + '" style="margin-top:10px" data-act="inst:shots">' +
       ico('camera') + (shots === 0 ? 'Take the ' + SHOT_TOTAL + ' photos' : shots < SHOT_TOTAL ? 'Finish the photos (' + (SHOT_TOTAL - shots) + ' left)' : 'Open the photo checklist') + '</button>' +
     '<p class="meta" style="margin:9px 2px 0">' + (shots === SHOT_TOTAL
-      ? 'All ' + SHOT_TOTAL + ' photographs are in the report.'
-      : 'The ' + SHOT_TOTAL + ' photographs service asks for. They print in the PDF, two per row, numbered like the checklist.') + '</p>' +
+      ? 'All ' + SHOT_TOTAL + ' sections have their photos — ' + shotsCount(job) + ' in the report.'
+      : 'The ' + SHOT_TOTAL + ' sections service asks for. A battery stack takes one photo per module label; every photo prints numbered in the PDF.') + '</p>' +
   '</div>';
 
   html += '<div class="sec" style="margin-top:16px">' +
@@ -1704,11 +1747,37 @@ document.addEventListener('click', function(e){
   }
   if(a === 'shot'){
     const job = currentJob(); if(!job) return;
-    if(b === 'take'){ S.photoTarget = { type: 'shot', n: rest }; $('#fileIn').click(); return; }
+    const bits = String(rest).split(':');
+    const n = bits[0];
+    const idx = bits.length > 1 ? parseInt(bits[1], 10) : -1;
+    if(b === 'take'){
+      if(shotList(job, n).length >= SHOT_MAX){ toast(SHOT_MAX + ' photos already — remove one first'); return; }
+      S.photoTarget = { type: 'shot', n: n, idx: -1 };
+      $('#fileIn').click();
+      return;
+    }
+    if(b === 'replace'){
+      S.photoTarget = { type: 'shot', n: n, idx: idx };
+      $('#fileIn').click();
+      return;
+    }
+    if(b === 'view'){
+      const list = shotList(job, n);
+      if(!list[idx]) return;
+      openSheet('<h3>Photo ' + n + ' · ' + (idx + 1) + ' of ' + list.length + '</h3>' +
+        '<img src="' + list[idx] + '" alt="Photo ' + n + '" style="width:100%;border-radius:8px;margin:0 0 12px">' +
+        '<button class="btn ghost" data-act="sheet:no" style="margin-bottom:8px">Close</button>' +
+        '<button class="btn ghost" data-act="shot:replace:' + n + ':' + idx + '" style="margin-bottom:8px">Replace this photo</button>' +
+        '<button class="btn danger" data-act="shot:del:' + n + ':' + idx + '">Remove this photo</button>');
+      return;
+    }
     if(b === 'del'){
-      const o = shotsOf(job);
-      if(o[rest]) delete o[rest];
-      jamNow(); render(); toast('Photo ' + rest + ' removed'); return;
+      shotsDrop(job, n, idx);
+      jamNow();
+      closeSheet();
+      render(true);
+      toast('Photo removed from ' + n);
+      return;
     }
   }
   if(a === 'draft' && b === 'batt'){ S.draft.battOn = rest === '1'; render(); return; }
@@ -1878,7 +1947,16 @@ $('#fileIn').addEventListener('change', function(e){
       }
     } else if(t && t.type === 'shot'){
       const job = currentJob();
-      if(job){ shotsOf(job)[t.n] = url; jamNow(); msg = 'Photo ' + t.n + ' in the report'; }
+      if(job){
+        const ok = shotsPut(job, t.n, url, t.idx);
+        if(ok){
+          jamNow();
+          const len = shotList(job, t.n).length;
+          msg = t.idx >= 0 ? 'Photo replaced on ' + t.n : 'Photo ' + t.n + ' · ' + len + ' in the report';
+        } else {
+          msg = SHOT_MAX + ' photos already on ' + t.n;
+        }
+      }
     }
     S.photoTarget = null;
     e.target.value = '';
@@ -2329,16 +2407,19 @@ function pdfBuild(spec){
     }
     y += 2;
   }
-  /* the fifteen-photo checklist: fixed slots, two per row, so a missing photo
-     shows as an empty frame instead of quietly disappearing from the sheet */
+  /* the fifteen-section photo checklist. A section with one photo prints in the
+     two-up grid; a section with several (a battery stack, one photo per module
+     label) gets its own block of smaller frames; a section with none is named. */
   function shotGroup(it){
     const gap = 10, cellW = (CW - gap) / 2, cellH = 112, capH = 18;
+    const thumbW = (CW - 2 * 10) / 3, thumbH = 104;
     const slots = it.slots || [];
-    const have = slots.filter(function(s){ return s.photo; });
-    const miss = slots.filter(function(s){ return !s.photo; });
+    const miss = [];
+    let haveCount = 0;
+    slots.forEach(function(s){ if((s.photos || []).length) haveCount++; });
 
     /* the heading is glued to the first frame so a group never starts alone */
-    need(36 + (it.note ? 14 : 0) + (have.length ? cellH + capH : 0));
+    need(36 + (it.note ? 14 : 0) + (haveCount ? cellH + capH : 0));
     y += 6;
     txt(String((it.key ? it.key + '  ·  ' : '') + it.title).toUpperCase(), M, y, 7, 'F2', PDFC.teal, 1.1);
     y += 12;
@@ -2347,20 +2428,51 @@ function pdfBuild(spec){
     }
     y += 8;
 
-    for(let i = 0; i < have.length; i += 2){
-      const row = have.slice(i, i + 2);
+    let pending = [];
+    const place = function(x, yt, w, h, p){
+      rr(x, yt, w, h, 3, PDFC.ink);
+      const rec = addImg(p);
+      let iw = w - 6, ih = iw * rec.h / rec.w;
+      if(ih > h - 6){ ih = h - 6; iw = ih * rec.w / rec.h; }
+      placeImg(rec, x + (w - iw) / 2, yt + (h - ih) / 2, iw, ih);
+    };
+    const flush = function(){
+      if(!pending.length) return;
       need(cellH + capH);
-      row.forEach(function(s, ci){
+      pending.forEach(function(s, ci){
         const x = M + ci * (cellW + gap);
-        rr(x, y, cellW, cellH, 3, PDFC.ink);
-        const rec = addImg(s.photo);
-        let w = cellW - 6, h = w * rec.h / rec.w;
-        if(h > cellH - 6){ h = cellH - 6; w = h * rec.w / rec.h; }
-        placeImg(rec, x + (cellW - w) / 2, y + (cellH - h) / 2, w, h);
+        place(x, y, cellW, cellH, s.photos[0]);
         txt(pdfShort(s.n + '  ·  ' + s.t, 44), x, y + cellH + 5, 6.5, 'F1', PDFC.ink);
       });
       y += cellH + capH;
-    }
+      pending = [];
+    };
+
+    slots.forEach(function(s){
+      const ph = s.photos || [];
+      if(!ph.length){ miss.push(s); return; }
+      if(ph.length === 1){ pending.push(s); if(pending.length === 2) flush(); return; }
+      flush();
+      y += 8;
+      const lines = pdfWrap(s.n + '  ·  ' + s.t, 8, false, CW - 60);
+      need(lines.length * 11 + 6 + thumbH + 10);
+      const labelTop = y;
+      lines.forEach(function(l){ txt(l, M, y, 8, 'F2', PDFC.ink); y += 11; });
+      txtR(String(ph.length) + ' photographs', M + CW, labelTop, 7, 'F1', PDFC.grey);
+      y += 6;
+      for(let i = 0; i < ph.length; i += 3){
+        const row = ph.slice(i, i + 3);
+        need(thumbH + 10);
+        row.forEach(function(p, ci){
+          const x = M + ci * (thumbW + 10);
+          place(x, y, thumbW, thumbH, p);
+          txt(s.n + ' · ' + (i + ci + 1) + ' of ' + ph.length, x, y + thumbH + 4, 6.2, 'F1', PDFC.grey);
+        });
+        y += thumbH + 10;
+      }
+      y += 4;
+    });
+    flush();
 
     /* anything not taken stays on the sheet as a line, not a hole */
     if(miss.length){
@@ -2521,26 +2633,26 @@ function pdfSpecCommission(job){
   }
 
   /* the fifteen mandatory photographs, grouped as the checklist groups them */
-  const shots = shotsOf(job);
   const shotTaken = shotsTaken(job);
-  items.push({ head: KB.photoSheet.title, right: shotTaken + ' of ' + SHOT_TOTAL + ' taken' });
+  const shotTotal = shotsCount(job);
+  items.push({ head: KB.photoSheet.title, right: shotTaken + ' of ' + SHOT_TOTAL + (shotTotal > shotTaken ? ' · ' + shotTotal + ' photos' : '') });
   KB.photoSheet.groups.forEach(function(g){
     items.push({
       kind: 'shotgroup',
       key: g.key,
       title: g.title,
       note: g.note || '',
-      slots: g.items.map(function(it){ return { n: it.n, t: it.t, photo: shots[it.n] || '' }; })
+      slots: g.items.map(function(it){ return { n: it.n, t: it.t, photos: shotList(job, it.n) }; })
     });
   });
 
   const stepsOk = p.done === p.tot;
   const shotsOk = shotTaken === SHOT_TOTAL;
   let statusLine;
-  if(stepsOk && shotsOk) statusLine = 'Every step was checked and all ' + SHOT_TOTAL + ' installation photographs are attached. This sheet is the handover and warranty record for this system.';
-  else if(!stepsOk && !shotsOk) statusLine = (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked, and ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photographs are missing. Both are marked further on so service knows what is not there.';
+  if(stepsOk && shotsOk) statusLine = 'Every step was checked and all ' + SHOT_TOTAL + ' installation photo sections are filled — ' + shotTotal + ' photographs in total. This sheet is the handover and warranty record for this system.';
+  else if(!stepsOk && !shotsOk) statusLine = (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked, and ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photo sections have no photo. Both are marked further on so service knows what is not there.';
   else if(!stepsOk) statusLine = (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked. They are listed at the end so service knows what was not verified.';
-  else statusLine = 'Every step was checked, but ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photographs were not taken. The empty frames show which ones service still needs.';
+  else statusLine = 'Every step was checked, but ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photo sections were not photographed. They are named further on so service knows what is still needed.';
 
   return {
     title: 'Commissioning record',
@@ -2561,7 +2673,7 @@ function pdfSpecCommission(job){
     ],
     stats: [
       ['Steps checked', p.done + ' / ' + p.tot],
-      ['Photos (steps+list)', String(photos) + ' + ' + shotTaken],
+      ['Photos (steps+list)', String(photos) + ' + ' + shotTotal],
       ['Notes', String(notes)],
       ['Status', (stepsOk && shotsOk) ? 'Complete' : (stepsOk ? 'Photos missing' : 'Open steps')]
     ],

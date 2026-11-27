@@ -175,6 +175,10 @@ carries the readings, the checks and the photos taken inside the app.
   34-step sheet with ten photos is roughly 2 MB.
 - **Only app photos.** The photos in the sheet are the ones taken for that step in the
   app. Nothing is read from the phone's photo library.
+- **Up to six photos on an escalation.** The escalation pack keeps a list rather than one
+  slot: `Add another photo` takes or picks the next one, each thumbnail has an ×, and the
+  PDF prints them two per row, numbered, under a *Photos taken on site* heading. Jobs saved
+  with the old single photo still print it.
 - **Sent through the share sheet.** `Send the PDF` hands the file to iOS (`navigator.share`
   with the file attached), so it can go by Mail, message, WhatsApp or into Files. On a
   desktop browser the same button downloads it instead.

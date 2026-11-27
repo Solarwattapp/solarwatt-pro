@@ -197,6 +197,12 @@ textarea.input{min-height:82px;resize:vertical;line-height:1.45}
 .mini.solid.danger{background:var(--rust);border-color:var(--rust)}
 .mini svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.7;fill:none}
 .thumb{display:block;margin-top:9px;width:100%;max-width:190px;border-radius:7px;border:1px solid var(--line)}
+.pgrid{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:8px;margin-top:10px}
+.pcell{position:relative;min-width:0;border-radius:8px;overflow:hidden;background:var(--line2);border:1px solid var(--line)}
+.pcell img{display:block;width:100%;height:136px;object-fit:contain;background:#0B1A1E}
+.px{position:absolute;top:5px;right:5px;width:24px;height:24px;border:0;border-radius:50%;background:rgba(6,67,73,.92);color:#fff;
+    font:600 13px/1 -apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.pfull{padding:11px 13px;border:1px dashed var(--line);border-radius:9px;font-size:12.5px;color:var(--ink3);background:var(--card)}
 .note-wrap{margin-top:9px}
 .note-wrap textarea{min-height:64px}
 
@@ -457,7 +463,7 @@ const S = {
   draft: { site: '', model: 'vision one 10.0', battOn: true, battModel: 'vision two 2.1' },
   /* escAlarm: escalating a bare alarm code, with no checklist behind it.
      alarmCode: the code that led into a playbook, so the runner can say which code it is. */
-  fix: { model: 'vision one 10.0', batt: true, site: '', cat: null, pb: null, ans: {}, r: {}, photo: null, esc: false, forceEsc: false, openAlarm: -1, escAlarm: null, alarmCode: null },
+  fix: { model: 'vision one 10.0', batt: true, site: '', cat: null, pb: null, ans: {}, r: {}, photos: [], esc: false, forceEsc: false, openAlarm: -1, escAlarm: null, alarmCode: null },
   know: { tab: 'products', prod: 'visone', fam: 'All', q: '', alarm: -1, diag: null, fit: false },
   me: { name: '', company: '', email: '', phone: '', licence: '' },
   glare: false
@@ -1156,9 +1162,14 @@ function escText(){
   lines.push('Notes: ' + (r.notes || '—'));
   lines.push('');
   lines.push('Support asked for: ' + (pb ? pb.escalate : 'The evidence above, so a case can be opened from the alarm code alone.'));
-  if(S.fix.photo) lines.push('', 'A photo of the display is on the technician phone.');
+  const pn = S.fix.photos.length;
+  if(pn) lines.push('', pn === 1 ? 'One photo of the display is on the technician phone.' : pn + ' photos are on the technician phone.');
   return lines.join('\n');
 }
+
+/* how many photos a fault pack carries — enough to tell the story, not so many
+   that the PDF becomes awkward to page through on a phone */
+const FIX_MAX_PHOTOS = 6;
 
 /* the fields service asks for on every escalation, whatever the route in */
 function packFields(){
@@ -1170,9 +1181,19 @@ function packFields(){
     '<div class="field"><label for="rDc">DC string voltage</label><input class="input" id="rDc" data-in="r:dcv" value="' + esc(r.dcv || '') + '" placeholder="e.g. 412 V per string" autocomplete="off"></div>' +
     '<div class="field"><label for="rAc">AC at the terminals</label><input class="input" id="rAc" data-in="r:acv" value="' + esc(r.acv || '') + '" placeholder="e.g. 238 V L-N, 412 V L-L" autocomplete="off"></div>' +
     '<div class="field"><label for="rNotes">What you saw</label><textarea class="input" id="rNotes" data-in="r:notes" placeholder="Conditions, whether it repeats, anything already tried">' + esc(r.notes || '') + '</textarea></div>' +
-    '<div class="field" style="margin-bottom:0"><label>Photo of the display or label</label>' +
-      '<button class="btn ghost slim" style="justify-content:flex-start;gap:9px" data-act="fix:photo">' + ico('share') + '<span style="flex:1;text-align:left">' + (S.fix.photo ? 'Replace photo' : 'Take or choose a photo') + '</span></button>' +
-      (S.fix.photo ? '<img class="thumb" src="' + S.fix.photo + '" alt="Fault photo">' : '') +
+    '<div class="field" style="margin-bottom:0"><label>Photos of the display, label or damage</label>' +
+      (S.fix.photos.length < FIX_MAX_PHOTOS
+        ? '<button class="btn ghost slim" style="justify-content:flex-start;gap:9px" data-act="fix:photo">' + ico('share') + '<span style="flex:1;text-align:left">' + (S.fix.photos.length ? 'Add another photo' : 'Take or choose a photo') + '</span>' + (S.fix.photos.length ? '<span class="pill grey">' + S.fix.photos.length + ' of ' + FIX_MAX_PHOTOS + '</span>' : '') + '</button>'
+        : '<div class="pfull">' + S.fix.photos.length + ' photos — remove one to add another</div>') +
+      (S.fix.photos.length
+        ? '<div class="pgrid">' + S.fix.photos.map(function(p, i){
+            return '<div class="pcell"><img src="' + p + '" alt="Photo ' + (i + 1) + '">' +
+              '<button class="px" data-act="fix:delphoto:' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></div>';
+          }).join('') + '</div>'
+        : '') +
+      '<p class="meta" style="margin:9px 2px 0">' + (S.fix.photos.length
+        ? (S.fix.photos.length === 1 ? 'One photo in the PDF. Tap × to drop it.' : S.fix.photos.length + ' photos in the PDF. Tap × to drop one.')
+        : 'Screen, rating label, isolator, damage — anything support would ask for.') + '</p>' +
     '</div>';
 }
 
@@ -1180,7 +1201,12 @@ function packFields(){
 function packSend(){
   return '<div class="sec">' +
     '<button class="btn primary" data-act="fix:pdf">' + ico('share') + 'Send the PDF</button>' +
-    '<p class="meta" style="margin:9px 2px 0">' + (S.fix.photo ? 'The readings, the checks and the photo, in one file.' : 'The readings and the checks in one file. A photo of the display makes the case much faster to accept.') + '</p>' +
+    '<p class="meta" style="margin:9px 2px 0">' + (function(){
+      const n = S.fix.photos.length;
+      if(!n) return 'The readings and the checks in one file. Photos of the display and the label make the case much faster to accept.';
+      if(n === 1) return 'The readings, the checks and the photo, in one file.';
+      return 'The readings, the checks and the ' + n + ' photos, in one file.';
+    })() + '</p>' +
     '<div class="btn-row" style="margin-top:10px">' +
       '<button class="btn ghost slim" data-act="fix:share">Share as text</button>' +
       '<button class="btn ghost slim" data-act="fix:email">Email support</button>' +
@@ -1580,11 +1606,11 @@ document.addEventListener('click', function(e){
   if(a === 'fix'){
     if(b === 'batt'){ S.fix.batt = rest === '1'; S.fix.pb = null; render(); return; }
     if(b === 'cat'){ S.fix.cat = rest || null; render(); return; }
-    if(b === 'pb'){ S.fix.pb = rest; S.fix.alarmCode = null; S.fix.escAlarm = null; S.fix.ans = {}; S.fix.r = {}; S.fix.photo = null; S.fix.forceEsc = false; S.tab = 'fix'; render(); return; }
+    if(b === 'pb'){ S.fix.pb = rest; S.fix.alarmCode = null; S.fix.escAlarm = null; S.fix.ans = {}; S.fix.r = {}; S.fix.photos = []; S.fix.forceEsc = false; S.tab = 'fix'; render(); return; }
     /* straight from an alarm code into escalation — no checklist offered */
     if(b === 'esc'){
       S.fix.escAlarm = rest; S.fix.pb = null; S.fix.alarmCode = null;
-      S.fix.ans = {}; S.fix.forceEsc = true; S.fix.photo = null;
+      S.fix.ans = {}; S.fix.forceEsc = true; S.fix.photos = [];
       S.fix.r = { alarm: rest };
       S.tab = 'fix'; render(); return;
     }
@@ -1594,13 +1620,13 @@ document.addEventListener('click', function(e){
       const p = pbid ? KB.playbooks.filter(function(x){ return x.id === pbid; })[0] : null;
       if(!p){ S.fix.escAlarm = rest; S.fix.pb = null; S.fix.r = { alarm: rest }; S.tab = 'fix'; render(); return; }
       S.fix.pb = pbid; S.fix.alarmCode = rest; S.fix.escAlarm = null;
-      S.fix.ans = {}; S.fix.forceEsc = false; S.fix.photo = null;
+      S.fix.ans = {}; S.fix.forceEsc = false; S.fix.photos = [];
       S.fix.r = { alarm: rest };
       S.tab = 'fix'; render(); return;
     }
     if(b === 'escback'){
       S.fix.escAlarm = null; S.fix.alarmCode = null; S.fix.pb = null;
-      S.fix.ans = {}; S.fix.r = {}; S.fix.photo = null; S.fix.forceEsc = false;
+      S.fix.ans = {}; S.fix.r = {}; S.fix.photos = []; S.fix.forceEsc = false;
       S.tab = 'know'; S.know.tab = 'alarms'; S.know.alarm = -1; render(); return;
     }
     if(b === 'back'){ S.fix.pb = null; S.fix.alarmCode = null; S.fix.forceEsc = false; render(); return; }
@@ -1610,13 +1636,18 @@ document.addEventListener('click', function(e){
       render(true); return;
     }
     if(b === 'escshow'){ S.fix.forceEsc = true; render(true); return; }
-    if(b === 'photo'){ S.photoTarget = { type: 'fix' }; $('#fileIn').click(); return; }
+    if(b === 'photo'){ if(S.fix.photos.length >= FIX_MAX_PHOTOS){ toast('Six photos already — remove one first'); return; } S.photoTarget = { type: 'fix' }; $('#fileIn').click(); return; }
+    if(b === 'delphoto'){
+      const i = parseInt(rest, 10);
+      if(i >= 0 && i < S.fix.photos.length){ S.fix.photos.splice(i, 1); render(); toast('Photo removed'); }
+      return;
+    }
     if(b === 'pdf'){
       const src = {
         id: 'LIVE', created: new Date().toISOString(), type: 'fault',
         site: S.fix.site || '', model: S.fix.model, battOn: S.fix.batt,
         me: S.me,
-        fault: { pb: S.fix.pb, alarm: S.fix.escAlarm || S.fix.alarmCode || null, cat: S.fix.cat, ans: S.fix.ans, r: S.fix.r, photo: S.fix.photo }
+        fault: { pb: S.fix.pb, alarm: S.fix.escAlarm || S.fix.alarmCode || null, cat: S.fix.cat, ans: S.fix.ans, r: S.fix.r, photo: S.fix.photos[0] || null, photos: S.fix.photos.slice() }
       };
       pdfSend(pdfSpecEscalation(src), 'SOLARWATT-escalation-' + pdfSlug(src.site || (S.fix.escAlarm || '') || 'site') + '-' + pdfStamp() + '.pdf');
       return;
@@ -1629,7 +1660,7 @@ document.addEventListener('click', function(e){
         id: uid(), created: new Date().toISOString(), type: 'fault',
         site: (S.fix.site || '').trim(), model: S.fix.model, battOn: S.fix.batt,
         me: JSON.parse(JSON.stringify(S.me)),
-        fault: { pb: S.fix.pb, alarm: S.fix.escAlarm || S.fix.alarmCode || null, cat: S.fix.cat, ans: S.fix.ans, r: S.fix.r, photo: S.fix.photo }
+        fault: { pb: S.fix.pb, alarm: S.fix.escAlarm || S.fix.alarmCode || null, cat: S.fix.cat, ans: S.fix.ans, r: S.fix.r, photo: S.fix.photos[0] || null, photos: S.fix.photos.slice() }
       };
       JOBS.push(j); Store.put(j); toast('Saved to Jobs'); return;
     }
@@ -1723,16 +1754,23 @@ $('#fileIn').addEventListener('change', function(e){
   if(!f) return;
   const t = S.photoTarget;
   shrinkImage(f, function(url){
+    let msg = 'Photo saved to the phone';
     if(t && t.type === 'step'){
       const job = currentJob(), st = job ? findStep(job, t.k) : null;
       if(st){ st.photo = url; st.open = true; jamNow(); }
     } else if(t && t.type === 'fix'){
-      S.fix.photo = url;
+      if(S.fix.photos.length < FIX_MAX_PHOTOS){
+        S.fix.photos.push(url);
+        msg = S.fix.photos.length === 1 ? 'Photo 1 added' : 'Photo ' + S.fix.photos.length + ' added';
+        if(S.fix.photos.length === FIX_MAX_PHOTOS) msg += ' — that is the limit';
+      } else {
+        msg = 'Six photos already — remove one first';
+      }
     }
     S.photoTarget = null;
     e.target.value = '';
     render(true);
-    toast('Photo saved to the phone');
+    toast(msg);
   });
 });
 
@@ -1765,7 +1803,7 @@ function setTab(name){
      rather than dropping back into the last checklist or escalation */
   if(name === 'fix'){
     S.fix.pb = null; S.fix.escAlarm = null; S.fix.alarmCode = null;
-    S.fix.ans = {}; S.fix.r = {}; S.fix.photo = null; S.fix.forceEsc = false;
+    S.fix.ans = {}; S.fix.r = {}; S.fix.photos = []; S.fix.forceEsc = false;
   }
   render();
 }
@@ -1776,6 +1814,12 @@ function toggleGlare(){
   $('#glareBtn').setAttribute('aria-pressed', S.glare ? 'true' : 'false');
   try{ localStorage.setItem('fg.glare', S.glare ? '1' : '0'); }catch(e){}
   toast(S.glare ? 'Sunlight mode on' : 'Sunlight mode off');
+}
+/* jobs saved before the multi-photo change carry a single `photo` — accept both */
+function faultPhotos(src){
+  const f = (src && src.fault) || {};
+  if(f.photos && f.photos.length) return f.photos;
+  return f.photo ? [f.photo] : [];
 }
 function openFaultJob(j){
   const pb = KB.playbooks.filter(function(x){ return x.id === (j.fault && j.fault.pb); })[0];
@@ -1793,7 +1837,14 @@ function openFaultJob(j){
       '<span>AC V</span><b>' + esc(r.acv || '—') + '</b>' +
     '</div>' +
     (r.notes ? '<p class="hint" style="margin-top:12px">' + esc(r.notes) + '</p>' : '') +
-    (j.fault && j.fault.photo ? '<img src="' + j.fault.photo + '" alt="Fault photo" style="width:100%;border-radius:8px;margin-top:12px">' : '') +
+    (function(){
+      const fp = faultPhotos(j);
+      if(!fp.length) return '';
+      if(fp.length === 1) return '<img src="' + fp[0] + '" alt="Fault photo" style="width:100%;border-radius:8px;margin-top:12px">';
+      return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px">' + fp.map(function(p, i){
+        return '<img src="' + p + '" alt="Fault photo ' + (i + 1) + '" style="width:100%;height:92px;object-fit:cover;border-radius:7px">';
+      }).join('') + '</div>';
+    })() +
     '<div style="height:14px"></div>' +
     '<button class="btn primary" data-act="fault:pdf" data-id="' + esc(j.id) + '" style="margin-bottom:8px">' + ico('share') + 'Send the PDF</button>' +
     '<button class="btn ghost" data-act="fault:share" data-id="' + esc(j.id) + '" style="margin-bottom:8px">Share as text</button>' +
@@ -2132,6 +2183,39 @@ function pdfBuild(spec){
     txt(it.cap || 'Photo', M, y + h + 4, 6.8, 'F3', PDFC.grey);
     y += h + 20;
   }
+  /* several photos, two per row, numbered so support can point at one.
+     The heading travels with the first row, and the first row shrinks a
+     little rather than leaving half a page empty. */
+  function shotRow(it){
+    const recs = (it.photos || []).map(function(p){ return addImg(p); });
+    const gap = 10, cellW = (CW - gap) / 2, capH = 24, headH = it.head ? 28 : 0;
+    for(let i = 0; i < recs.length; i += 2){
+      const row = recs.slice(i, i + 2);
+      const dims = row.map(function(rec){
+        let w = cellW, h = w * rec.h / rec.w;
+        if(h > 148){ h = 148; w = h * rec.w / rec.h; }
+        return { w: w, h: h };
+      });
+      let maxH = Math.max.apply(null, dims.map(function(d){ return d.h; }));
+      const avail = H - 76 - y;
+      if(maxH + capH + headH > avail && avail > 150){
+        const k = (avail - capH - headH - 6) / maxH;
+        if(k >= 0.6){
+          dims.forEach(function(d){ d.w *= k; d.h *= k; });
+          maxH = Math.max.apply(null, dims.map(function(d){ return d.h; }));
+        }
+      }
+      need(maxH + capH + headH);
+      if(it.head && i === 0) head(it.head, it.right);
+      row.forEach(function(rec, ci){
+        const d = dims[ci], x = M + ci * (cellW + gap);
+        placeImg(rec, x, y, d.w, d.h);
+        txt('Photo ' + (i + ci + 1), x, y + d.h + 4, 6.8, 'F3', PDFC.grey);
+      });
+      y += maxH + 18;
+    }
+    y += 2;
+  }
   function signOff(){
     need(76);
     y += 8;
@@ -2155,6 +2239,7 @@ function pdfBuild(spec){
     else if(it.kind === 'kv') kvTable(it.pairs);
     else if(it.kind === 'para') para(it);
     else if(it.kind === 'shot') shot(it);
+    else if(it.kind === 'shotrow') shotRow(it);
     else if(it.head) head(it.head, it.right);
   });
   signOff();
@@ -2335,7 +2420,11 @@ function pdfSpecEscalation(src){
   } else {
     items.push({ kind: 'para', head: 'Support asked for', text: 'The readings above, so a case can be opened from the alarm code alone.' });
   }
-  if(f.photo) items.push({ kind: 'shot', photo: f.photo, cap: 'Photo · display or rating label' });
+  const fps = faultPhotos(src);
+  if(fps.length === 1) items.push({ kind: 'shot', photo: fps[0], cap: 'Photo · display, label or damage' });
+  else if(fps.length > 1){
+    items.push({ kind: 'shotrow', photos: fps, head: 'Photos taken on site', right: fps.length + ' photos, numbered' });
+  }
   return {
     title: 'Technical escalation',
     subtitle: (src.model || '') + (src.battOn === false ? ' · no battery' : src.battOn ? ' · with battery' : ''),

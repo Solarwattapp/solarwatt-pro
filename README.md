@@ -163,9 +163,13 @@ escalate-only.
 share and delete. Everything works in flight mode.
 
 The sun icon in the header toggles sunlight mode: higher contrast, slightly larger type,
-for reading outdoors. The person icon opens **Your details** — name, company, email, phone
-and licence. Those lines are stamped onto every escalation and every commissioning record,
-so service knows who was on site and how to call back. They stay on the phone.
+for reading outdoors. The person icon opens **Your details** — name, company, email, phone,
+then the accreditations on their own lines: SOLARWATT accreditation number, SAA
+accreditation number, electrical contractor licence number and the licence issuing state
+chosen from a list (ACT, NSW, NT, QLD, SA, TAS, VIC, WA). Those lines are stamped onto
+every escalation and every commissioning record — the licence prints as `QLD · ECL-77431`
+in the site/equipment table — so service knows who was on site and how to call back. They
+stay on the phone.
 
 ## The PDF sheet
 

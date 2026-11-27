@@ -149,7 +149,8 @@ main{max-width:560px;margin:0 auto;padding:20px 20px 28px;min-height:60vh}
 .input{width:100%;min-height:48px;padding:11px 12px;background:var(--card);border:1px solid var(--line);
   border-radius:var(--r);font-size:16px;color:var(--ink);-webkit-appearance:none;appearance:none}
 .input:focus{border-color:var(--teal);outline:0}
-select.input{background-image:none;padding-right:30px}
+select.input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23064349' stroke-width='1.7'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;background-size:12px;padding-right:32px}
 textarea.input{min-height:82px;resize:vertical;line-height:1.45}
 .seg{display:flex;gap:7px;overflow-x:auto;padding:2px 0 3px;margin:0;scrollbar-width:none}
 .seg::-webkit-scrollbar{display:none}
@@ -490,7 +491,7 @@ const S = {
      alarmCode: the code that led into a playbook, so the runner can say which code it is. */
   fix: { model: 'vision one 10.0', batt: true, site: '', cat: null, pb: null, ans: {}, r: {}, photos: [], esc: false, forceEsc: false, openAlarm: -1, escAlarm: null, alarmCode: null },
   know: { tab: 'products', prod: 'visone', fam: 'All', q: '', alarm: -1, diag: null, fit: false },
-  me: { name: '', company: '', email: '', phone: '', licence: '' },
+  me: { name: '', company: '', email: '', phone: '', swAcc: '', saaAcc: '', licence: '', licenceState: '' },
   glare: false
 };
 let JOBS = [];
@@ -508,13 +509,23 @@ function loadMe(){
   }catch(e){}
 }
 function saveMe(){ try{ localStorage.setItem(ME_KEY, JSON.stringify(S.me)); }catch(e){} }
+const AU_STATES = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'];
+
+function meLicence(m){
+  const no = String(m.licence || '').trim();
+  const st = String(m.licenceState || '').trim();
+  if(!no && !st) return '';
+  return st && no ? st + ' · ' + no : (no || st);
+}
 function meLines(label){
   const m = S.me, out = [];
   const who = [m.name, m.company].filter(Boolean).join(' — ');
   if(who) out.push((label || 'Technician') + ': ' + who);
   const contact = [m.email, m.phone].filter(Boolean).join(' · ');
   if(contact) out.push('Contact: ' + contact);
-  if(m.licence) out.push('Licence: ' + m.licence);
+  if(meLicence(m)) out.push('Electrical licence: ' + meLicence(m));
+  if(m.swAcc) out.push('SOLARWATT accreditation: ' + m.swAcc);
+  if(m.saaAcc) out.push('SAA accreditation: ' + m.saaAcc);
   return out;
 }
 function meOf(rec){
@@ -527,21 +538,31 @@ function meLinesOf(rec, label){
   if(who) out.push((label || 'Technician') + ': ' + who);
   const contact = [m.email, m.phone].filter(Boolean).join(' · ');
   if(contact) out.push('Contact: ' + contact);
-  if(m.licence) out.push('Licence: ' + m.licence);
+  if(meLicence(m)) out.push('Electrical licence: ' + meLicence(m));
+  if(m.swAcc) out.push('SOLARWATT accreditation: ' + m.swAcc);
+  if(m.saaAcc) out.push('SAA accreditation: ' + m.saaAcc);
   return out;
 }
 function meReady(){ return !!(S.me.name || S.me.company); }
 function openMeSheet(){
   const m = S.me;
+  const opts = '<option value="">Select state</option>' + AU_STATES.map(function(s){
+    return '<option value="' + s + '"' + (m.licenceState === s ? ' selected' : '') + '>' + s + '</option>';
+  }).join('');
   openSheet('<h3>Your details</h3>' +
     '<p class="hint">Written onto every escalation and every commissioning record you send, so service knows who was on site and how to call back.</p>' +
     '<div class="field"><label for="meName">Name</label><input class="input" id="meName" data-in="me:name" value="' + esc(m.name) + '" placeholder="First and last name" autocomplete="name"></div>' +
     '<div class="field"><label for="meCo">Company</label><input class="input" id="meCo" data-in="me:company" value="' + esc(m.company) + '" placeholder="Your business name" autocomplete="organization"></div>' +
     '<div class="field"><label for="meMail">Email</label><input class="input" id="meMail" data-in="me:email" value="' + esc(m.email) + '" placeholder="you@company.com.au" inputmode="email" autocomplete="email"></div>' +
     '<div class="field"><label for="mePhone">Phone</label><input class="input" id="mePhone" data-in="me:phone" value="' + esc(m.phone) + '" placeholder="04xx xxx xxx" inputmode="tel" autocomplete="tel"></div>' +
-    '<div class="field"><label for="meLic">Licence or accreditation (optional)</label><input class="input" id="meLic" data-in="me:licence" value="' + esc(m.licence) + '" placeholder="e.g. SAA installer number"></div>' +
+    '<div class="sec-h" style="margin:18px 0 8px"><h2>Accreditations</h2></div>' +
+    '<div class="field"><label for="meSw">SOLARWATT accreditation number</label><input class="input" id="meSw" data-in="me:swAcc" value="' + esc(m.swAcc) + '" placeholder="Accreditation number"></div>' +
+    '<div class="field"><label for="meSaa">SAA accreditation number</label><input class="input" id="meSaa" data-in="me:saaAcc" value="' + esc(m.saaAcc) + '" placeholder="Accreditation number"></div>' +
+    '<div class="field"><label for="meLic">Electrical contractor licence number</label><input class="input" id="meLic" data-in="me:licence" value="' + esc(m.licence) + '" placeholder="Licence number"></div>' +
+    '<div class="field"><label for="meLicSt">Licence issuing state</label>' +
+      '<select class="input" id="meLicSt" data-in="me:licenceState">' + opts + '</select></div>' +
     '<button class="btn primary" data-act="me:close">Done</button>' +
-    '<p class="meta" style="margin:10px 2px 0">Kept on this phone only. Nothing is uploaded; the details ride along with the text you share or email.</p>');
+    '<p class="meta" style="margin:10px 2px 0">Kept on this phone only. Nothing is uploaded; the details ride along with the text you share or email, and print in the PDF with your name.</p>');
 }
 function updateMeBadge(){
   const b = $('#meBtn');
@@ -1899,6 +1920,14 @@ document.addEventListener('click', function(e){
   }
 });
 
+/* a picker only fires change; route it through the same handler */
+document.addEventListener('change', function(e){
+  const el = e.target;
+  if(el && el.tagName === 'SELECT' && el.closest('[data-in]')){
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
 document.addEventListener('input', function(e){
   const el = e.target.closest('[data-in]');
   if(!el) return;
@@ -2669,7 +2698,9 @@ function pdfSpecCommission(job){
       ['Technician', me.name || '—'],
       ['Company', me.company || '—'],
       ['Contact', [me.email, me.phone].filter(Boolean).join(' · ') || '—'],
-      ['Licence', me.licence || '—']
+      ['Electrical licence', meLicence(me) || '—'],
+      ['SOLARWATT accred.', me.swAcc || '—'],
+      ['SAA accred.', me.saaAcc || '—']
     ],
     stats: [
       ['Steps checked', p.done + ' / ' + p.tot],
@@ -2728,7 +2759,9 @@ function pdfSpecEscalation(src){
       ['Technician', me.name || '—'],
       ['Company', me.company || '—'],
       ['Contact', [me.email, me.phone].filter(Boolean).join(' · ') || '—'],
-      ['Licence', me.licence || '—']
+      ['Electrical licence', meLicence(me) || '—'],
+      ['SOLARWATT accred.', me.swAcc || '—'],
+      ['SAA accred.', me.saaAcc || '—']
     ],
     stats: [],
     items: items,

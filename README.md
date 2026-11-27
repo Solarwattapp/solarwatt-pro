@@ -131,8 +131,9 @@ from a file, and the offline cache will not register — that is why hosting is 
 **Install** — a five-stage, 34-step commissioning checklist. The wording adapts to the
 chosen model and battery: pick "no battery" and the battery steps disappear, the DC
 maximum becomes 600 V or 1,000 V DC, and the mounting mass changes. Each step takes a
-tick, a note and a photo. Finishing builds a record you can send three ways: as a PDF, as
-text, or by email.
+tick, a note and a photo. After the steps, the fifteen mandatory installation photographs
+are taken one at a time from the checklist screen. Finishing builds a record you can send
+three ways: as a PDF (with the fifteen photographs), as text, or by email.
 
 **Troubleshoot** — pick the inverter and the symptom, and the app filters 16 playbooks to
 the ones that fit that model and battery. Each check can be answered OK / Problem /
@@ -175,6 +176,17 @@ carries the readings, the checks and the photos taken inside the app.
   34-step sheet with ten photos is roughly 2 MB.
 - **Only app photos.** The photos in the sheet are the ones taken for that step in the
   app. Nothing is read from the phone's photo library.
+- **The fifteen mandatory photographs.** After the commissioning checklist the record
+  screen offers *Minimum installation photo checklist*: the 15 shots the brand requires,
+  in the five official groups (A installation overview 3, B product identification 3,
+  C electrical connections 4, D Australian safety labels 2, E commissioning 3). Each row
+  is the number, the title and one line on what to photograph, with a camera button that
+  opens the camera for that shot alone. Tap a thumbnail to retake it, × to remove it. The
+  panel is the same screen whether you reach it from the checklist or from the record.
+  In the PDF each group prints its photos two per row with the number and title beneath;
+  anything not taken stays visible as a grey *Not taken — 04 Inverter identification · …*
+  line, and the status line says how many of the 15 are missing. All 15 photographs taken
+  makes the sheet say complete.
 - **Up to six photos on an escalation.** The escalation pack keeps a list rather than one
   slot: `Add another photo` takes or picks the next one, each thumbnail has an ×, and the
   PDF prints them two per row, numbered, under a *Photos taken on site* heading. Jobs saved
@@ -185,9 +197,10 @@ carries the readings, the checks and the photos taken inside the app.
 - **Layout.** A4. Teal header with the mark, the document title, the job reference and the
   date; a status line (complete or incomplete); site and equipment table; steps checked,
   photos and notes counts; then each stage with a tick, the step wording, the note in
-  italics and the photo under it with a caption; a list of steps not verified on site;
-  signature and date lines. Escalations get the alarm code callout, the readings table,
-  every check with its OK / Problem / Not checked result, and what support asked for.
+  italics and the photo under it with a caption; a list of steps not verified on site; the
+  photo checklist grouped A–E, two frames per row; signature and date lines. Escalations
+  get the alarm code callout, the readings table, every check with its OK / Problem / Not
+  checked result, and what support asked for.
 - **Email still sends text.** `mailto:` cannot carry an attachment. Share or save the PDF
   first, then attach it in Mail.
 

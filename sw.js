@@ -3,7 +3,7 @@
    PDFs in /docs/ are network-first: a replaced manual shows the new revision
    while the phone is online, and the copy already opened still opens offline.
    Bump CACHE when you ship a new build; the old cache is dropped on activate. */
-const CACHE = 'solarwatt-pro-v15';
+const CACHE = 'solarwatt-pro-v16';
 const ASSETS = [
   './',
   './index.html',

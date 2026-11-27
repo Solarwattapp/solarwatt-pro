@@ -573,5 +573,41 @@ window.KB = {
     { title: 'Datasheet battery vision 2.1', type: 'Datasheet', version: 'Rev 1.0 · 2026-10-19', note: 'Specification and certification basis.', url: 'https://assets.solarwatt.de/Resources/Persistent/aeb7c694a3264504de51eeec9a9568997cad6c5e/Datasheet%20SOLARWATT%20Battery%20vision%202.1.pdf', file: 'docs/datasheet-battery-vision-2-1.pdf' },
     { title: 'Datasheet vision one 1.1', type: 'Datasheet', version: 'Rev 1.1 · 2026-10-28', note: 'Specification and certification basis.', url: 'https://assets.solarwatt.de/Resources/Persistent/921f457e8f5351f30c7293ba0835d05b674231bc/Datasheet%20SOLARWATT%20Inverter%20vision%20one%201.1.pdf', file: 'docs/datasheet-vision-one-1-1.pdf' },
     { title: 'Datasheet vision three 1.1', type: 'Datasheet', version: 'Rev 1.1 · 2026-10-28', note: 'Specification and certification basis.', url: 'https://assets.solarwatt.de/Resources/Persistent/12037a85004d524c772c52113f416c27ad8f9dcf/Datasheet%20SOLARWATT%20Inverter%20vision%20three%201.1.pdf', file: 'docs/datasheet-vision-three-1-1.pdf' }
-  ]
+  ],
+
+  /* ---------- minimum installation photo checklist ----------
+     The fifteen photographs service asks for on every installation, filed in
+     the five groups the checklist uses. The numbers are the official ones and
+     appear on the sheet, so keep them as they are. */
+  photoSheet: {
+    title: 'Minimum installation photo checklist',
+    note: 'Mandatory for every installation',
+    groups: [
+      { key: 'A', title: 'Installation overview', note: '', items: [
+        { n: '01', t: 'Complete installation', d: 'Wide-angle photo showing the entire SOLARWATT battery and inverter installation.' },
+        { n: '02', t: 'Installation environment', d: 'Photo showing surrounding area, clearances, ventilation and accessibility.' },
+        { n: '03', t: 'Battery and inverter', d: 'Clear front view showing all installed battery modules and the inverter.' }
+      ] },
+      { key: 'B', title: 'Product identification', note: '', items: [
+        { n: '04', t: 'Inverter identification', d: 'Close-up of the inverter model, serial number and rating label.' },
+        { n: '05', t: 'Battery identification', d: 'Close-up of the main battery serial number and model label.' },
+        { n: '06', t: 'Battery modules', d: 'Clear photo showing module identification labels. Every module serial number must also be entered.' }
+      ] },
+      { key: 'C', title: 'Electrical connections', note: 'Take these before closing electrical covers, where safe and permitted. Only appropriately qualified persons should access electrical compartments.', items: [
+        { n: '07', t: 'Battery connections', d: 'Battery power cables, communication cables and connection points.' },
+        { n: '08', t: 'Inverter AC connections', d: 'AC input and output connections and the relevant cable entries.' },
+        { n: '09', t: 'Main switchboard', d: 'Main switchboard showing the relevant breakers, protection devices and connections.' },
+        { n: '10', t: 'CT clamps and earthing', d: 'CT clamp installation and orientation, plus earthing connections where visible.' }
+      ] },
+      { key: 'D', title: 'Australian safety labels', note: '', items: [
+        { n: '11', t: 'Battery safety labels', d: 'Clear photo of the required battery warning and identification labels.' },
+        { n: '12', t: 'Shutdown and switchboard labels', d: 'The required shutdown procedure label and the relevant switchboard labelling.' }
+      ] },
+      { key: 'E', title: 'Commissioning', note: '', items: [
+        { n: '13', t: 'Inverter operating status', d: 'Display showing the inverter operating normally, with no active faults.' },
+        { n: '14', t: 'Battery recognition and SOC', d: 'Screen showing the battery connected, the module count and the state of charge.' },
+        { n: '15', t: 'System monitoring', d: 'Screen showing a successful monitoring connection and live system data.' }
+      ] }
+    ]
+  }
 };

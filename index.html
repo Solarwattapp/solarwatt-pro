@@ -203,6 +203,27 @@ textarea.input{min-height:82px;resize:vertical;line-height:1.45}
 .px{position:absolute;top:5px;right:5px;width:24px;height:24px;border:0;border-radius:50%;background:rgba(6,67,73,.92);color:#fff;
     font:600 13px/1 -apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .pfull{padding:11px 13px;border:1px dashed var(--line);border-radius:9px;font-size:12.5px;color:var(--ink3);background:var(--card)}
+.shotbar{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+.shotbar-f{flex:1;height:6px;border-radius:3px;background:var(--line2);overflow:hidden}
+.shotbar-f i{display:block;height:100%;background:var(--teal);border-radius:3px}
+.shotbar span{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.shotlist{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.shotrow{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border-bottom:1px solid var(--line2)}
+.shotrow:last-child{border-bottom:0}
+.shotn{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--teal-soft);color:var(--teal2);
+    font:600 12px/26px -apple-system,system-ui,sans-serif;text-align:center}
+.shotg{flex:1;min-width:0}
+.shott{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.shotd{font-size:12.5px;line-height:1.35;color:var(--ink2);margin-top:3px}
+.shotadd{flex:0 0 auto;width:56px;height:56px;border-radius:10px;border:1px dashed var(--line);background:var(--card);
+    color:var(--teal);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.shotadd svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.shotp{position:relative;flex:0 0 auto;width:56px;height:56px;border-radius:10px;overflow:hidden;
+    border:1px solid var(--line);background:#0B1A1E}
+.shotp img{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.shotx{position:absolute;top:0;right:0;width:20px;height:20px;border:0;border-radius:0 9px 0 10px;
+    background:rgba(6,67,73,.94);color:#fff;font:600 12px/1 -apple-system,system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .note-wrap{margin-top:9px}
 .note-wrap textarea{min-height:64px}
 
@@ -698,6 +719,23 @@ function progressOf(job){
   (job.stages || []).forEach(function(g){ g.steps.forEach(function(s){ tot++; if(s.done) done++; }); });
   return { tot: tot, done: done, pct: tot ? Math.round(done / tot * 100) : 0 };
 }
+
+/* the fifteen installation photographs, held on the job by their official number */
+const SHOT_TOTAL = (function(){
+  let n = 0;
+  (KB.photoSheet ? KB.photoSheet.groups : []).forEach(function(g){ n += g.items.length; });
+  return n;
+})();
+function shotsOf(job){
+  if(!job.photos15) job.photos15 = {};
+  return job.photos15;
+}
+function shotsTaken(job){
+  const o = (job && job.photos15) || {};
+  let n = 0;
+  KB.photoSheet.groups.forEach(function(g){ g.items.forEach(function(it){ if(o[it.n]) n++; }); });
+  return n;
+}
 let saveT = null;
 function jam(){
   const job = currentJob();
@@ -722,6 +760,7 @@ function render(keepScroll){
 
   if(S.tab === 'install'){
     if(S.screen === 'instRun' && job){ h1 = job.site || 'Commissioning'; h2 = job.model + ' · ' + progressOf(job).done + ' of ' + progressOf(job).tot + ' steps'; html = vInstallRun(job); }
+    else if(S.screen === 'instShots' && job){ h1 = job.site || 'Commissioning'; h2 = 'Installation photos · ' + shotsTaken(job) + ' of ' + SHOT_TOTAL; html = vInstallShots(job); }
     else if(S.screen === 'instDone' && job){ h1 = job.site || 'Commissioning'; h2 = 'Commissioning record'; html = vInstallDone(job); }
     else if(S.screen === 'instSetup'){ h1 = 'New job'; h2 = 'Set the configuration'; html = vInstallSetup(); }
     else { h1 = 'Install'; h2 = 'Commissioning, wiring and handover'; html = vInstallHome(); }
@@ -895,7 +934,9 @@ function vInstallRun(job){
   });
 
   html += '<div class="sec" style="margin-top:22px">' +
-    '<button class="btn primary" data-act="inst:finish">Finish and build the sheet</button>' +
+    '<button class="btn ghost slim" style="justify-content:flex-start;gap:9px" data-act="inst:shots">' + ico('camera') +
+      '<span style="flex:1;text-align:left">Installation photos</span><span class="pill grey">' + shotsTaken(job) + ' of ' + SHOT_TOTAL + '</span></button>' +
+    '<button class="btn primary" style="margin-top:10px" data-act="inst:finish">Finish and build the sheet</button>' +
     '<button class="btn ghost slim" style="margin-top:8px" data-act="inst:back">Leave this checklist</button>' +
     (p.done < p.tot ? '<p class="meta" style="margin:10px 2px 0;text-align:center">' + (p.tot - p.done) + ' steps still open. You can finish early, the sheet will say so.</p>' : '<p class="meta" style="margin:10px 2px 0;text-align:center">Every step is checked. Good to hand over.</p>') +
   '</div>';
@@ -905,6 +946,50 @@ function findStep(job, k){
   let hit = null;
   (job.stages || []).forEach(function(g){ g.steps.forEach(function(s){ if(s.k === k) hit = s; }); });
   return hit;
+}
+
+/* ============================================================
+   The fifteen installation photographs — the guided pass that
+   closes the checklist and fills the report's photo section.
+   ============================================================ */
+function vInstallShots(job){
+  const o = shotsOf(job);
+  const taken = shotsTaken(job);
+  const fromRun = S.shotsFrom === 'instRun';
+  let html = '<div class="subh"><button class="back" data-act="inst:shotsBack"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>' + (fromRun ? 'Checklist' : 'Record') + '</button></div>' +
+    '<h2 style="font-size:20px;line-height:1.25;margin:0 0 6px">' + esc(KB.photoSheet.title) + '</h2>' +
+    '<p class="meta" style="margin:0 0 10px">' + esc(KB.photoSheet.note) + ' · ' + SHOT_TOTAL + ' photographs</p>' +
+    '<div class="shotbar"><div class="shotbar-f"><i style="width:' + Math.round(taken / SHOT_TOTAL * 100) + '%"></i></div><span>' + taken + ' of ' + SHOT_TOTAL + '</span></div>';
+
+  KB.photoSheet.groups.forEach(function(g){
+    const gt = g.items.filter(function(it){ return o[it.n]; }).length;
+    html += '<div class="sec" style="margin-top:20px">' +
+      '<div class="sec-h"><h2>' + g.key + ' · ' + esc(g.title) + '</h2><span class="n">' + gt + ' of ' + g.items.length + '</span></div>';
+    if(g.note) html += '<div class="cal esc" style="margin:0 0 10px"><p>' + esc(g.note) + '</p></div>';
+    html += '<div class="shotlist">';
+    g.items.forEach(function(it){
+      const p = o[it.n];
+      html += '<div class="shotrow">' +
+        '<div class="shotn">' + it.n + '</div>' +
+        '<div class="shotg"><div class="shott">' + esc(it.t) + '</div><div class="shotd">' + esc(it.d) + '</div></div>' +
+        (p
+          ? '<div class="shotp"><img src="' + p + '" alt="Photo ' + it.n + '" data-act="shot:take:' + it.n + '">' +
+            '<button class="shotx" data-act="shot:del:' + it.n + '" aria-label="Remove photo ' + it.n + '">×</button></div>'
+          : '<button class="shotadd" data-act="shot:take:' + it.n + '" aria-label="Take photo ' + it.n + '">' +
+            '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.6 6.5l1.1-2h4.6l1.1 2"/></svg></button>') +
+        '</div>';
+    });
+    html += '</div></div>';
+  });
+
+  html += '<div class="sec" style="margin-top:20px">' +
+    '<button class="btn primary" data-act="' + (fromRun ? 'inst:shotsBack' : 'inst:shotsDone') + '">' +
+      (fromRun ? 'Back to the checklist' : 'Done — back to the record') + '</button>' +
+    '<p class="meta" style="margin:10px 2px 0;text-align:center">' + (taken === SHOT_TOTAL
+      ? 'All ' + SHOT_TOTAL + ' photographs taken. The report is complete.'
+      : (SHOT_TOTAL - taken) + ' still to take. You can send the report without them, but service will ask for them.') + '</p>' +
+  '</div>';
+  return html;
 }
 
 /* ============================================================
@@ -931,6 +1016,7 @@ function sheetText(job){
   });
   const photos = job.stages.reduce(function(n, g){ return n + g.steps.filter(function(s){ return s.photo; }).length; }, 0);
   lines.push('Photos on device: ' + photos);
+  lines.push('Installation photo checklist: ' + shotsTaken(job) + ' of ' + SHOT_TOTAL + (shotsTaken(job) < SHOT_TOTAL ? ' (INCOMPLETE)' : ''));
   lines.push('Prepared with SOLARWATT PRO, ' + KB.version + ' (' + KB.released + ')');
   return lines.join('\n');
 }
@@ -960,6 +1046,17 @@ function vInstallDone(job){
     html += '<div class="cal info"><p class="ct">Ready for handover</p><p>Every step is checked. Send the sheet to service so the site record is closed.</p></div>';
   }
 
+  const shots = shotsTaken(job);
+  html += '<div class="sec" style="margin-top:16px">' +
+    '<div class="sec-h"><h2>Installation photos</h2><span class="n">' + shots + ' of ' + SHOT_TOTAL + '</span></div>' +
+    '<div class="shotbar"><div class="shotbar-f"><i style="width:' + Math.round(shots / SHOT_TOTAL * 100) + '%"></i></div><span>' + KB.photoSheet.note.toLowerCase() + '</span></div>' +
+    '<button class="btn ' + (shots < SHOT_TOTAL ? 'primary' : 'ghost') + '" style="margin-top:10px" data-act="inst:shots">' +
+      ico('camera') + (shots === 0 ? 'Take the ' + SHOT_TOTAL + ' photos' : shots < SHOT_TOTAL ? 'Finish the photos (' + (SHOT_TOTAL - shots) + ' left)' : 'Open the photo checklist') + '</button>' +
+    '<p class="meta" style="margin:9px 2px 0">' + (shots === SHOT_TOTAL
+      ? 'All ' + SHOT_TOTAL + ' photographs are in the report.'
+      : 'The ' + SHOT_TOTAL + ' photographs service asks for. They print in the PDF, two per row, numbered like the checklist.') + '</p>' +
+  '</div>';
+
   html += '<div class="sec" style="margin-top:16px">' +
     '<div class="sec-h"><h2>Send the sheet</h2></div>' +
     '<button class="btn primary" data-act="inst:pdf">' + ico('share') + 'Send the PDF</button>' +
@@ -984,7 +1081,8 @@ function ico(name){
     share: '<path d="M12 15V4M8.5 7.5L12 4l3.5 3.5"/><path d="M5.5 12v7.5h13V12"/>',
     mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M4 7l8 5.5 8-5.5"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
-    stop: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16h.01"/>'
+    stop: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16h.01"/>',
+    camera: '<rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.6 6.5l1.1-2h4.6l1.1 2"/>'
   }[name] || '';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
 }
@@ -1545,7 +1643,7 @@ document.addEventListener('click', function(e){
         id: uid(), created: new Date().toISOString(), type: 'commission',
         site: (S.draft.site || '').trim(), model: model, battOn: on, battModel: bm,
         me: JSON.parse(JSON.stringify(S.me)),
-        stages: buildStages(model, on, bm), closed: false
+        stages: buildStages(model, on, bm), closed: false, photos15: {}
       };
       JOBS.push(job); S.jobId = job.id; Store.put(job);
       S.screen = 'instRun'; render(); toast('Checklist created'); return;
@@ -1562,6 +1660,9 @@ document.addEventListener('click', function(e){
       jamNow(); S.screen = 'instDone'; render(); return;
     }
     if(b === 'reopen'){ const job = currentJob(); if(!job) return; job.closed = false; jamNow(); S.screen = 'instRun'; render(); return; }
+    if(b === 'shots'){ const job = currentJob(); if(!job) return; S.shotsFrom = S.screen; S.screen = 'instShots'; render(); return; }
+    if(b === 'shotsBack'){ S.screen = (S.shotsFrom === 'instRun') ? 'instRun' : 'instDone'; render(); return; }
+    if(b === 'shotsDone'){ S.screen = 'instDone'; render(); return; }
     if(b === 'pdf'){
       const job = currentJob();
       if(job) pdfSend(pdfSpecCommission(job), 'SOLARWATT-commissioning-' + pdfSlug(job.site) + '-' + pdfStamp(job.created) + '.pdf');
@@ -1599,6 +1700,15 @@ document.addEventListener('click', function(e){
       const st = job ? findStep(job, el.getAttribute('data-k')) : null;
       if(st){ st.photo = null; jamNow(); }
       closeSheet(); render(true); toast('Photo removed'); return;
+    }
+  }
+  if(a === 'shot'){
+    const job = currentJob(); if(!job) return;
+    if(b === 'take'){ S.photoTarget = { type: 'shot', n: rest }; $('#fileIn').click(); return; }
+    if(b === 'del'){
+      const o = shotsOf(job);
+      if(o[rest]) delete o[rest];
+      jamNow(); render(); toast('Photo ' + rest + ' removed'); return;
     }
   }
   if(a === 'draft' && b === 'batt'){ S.draft.battOn = rest === '1'; render(); return; }
@@ -1766,6 +1876,9 @@ $('#fileIn').addEventListener('change', function(e){
       } else {
         msg = 'Six photos already — remove one first';
       }
+    } else if(t && t.type === 'shot'){
+      const job = currentJob();
+      if(job){ shotsOf(job)[t.n] = url; jamNow(); msg = 'Photo ' + t.n + ' in the report'; }
     }
     S.photoTarget = null;
     e.target.value = '';
@@ -2216,6 +2329,48 @@ function pdfBuild(spec){
     }
     y += 2;
   }
+  /* the fifteen-photo checklist: fixed slots, two per row, so a missing photo
+     shows as an empty frame instead of quietly disappearing from the sheet */
+  function shotGroup(it){
+    const gap = 10, cellW = (CW - gap) / 2, cellH = 112, capH = 18;
+    const slots = it.slots || [];
+    const have = slots.filter(function(s){ return s.photo; });
+    const miss = slots.filter(function(s){ return !s.photo; });
+
+    /* the heading is glued to the first frame so a group never starts alone */
+    need(36 + (it.note ? 14 : 0) + (have.length ? cellH + capH : 0));
+    y += 6;
+    txt(String((it.key ? it.key + '  ·  ' : '') + it.title).toUpperCase(), M, y, 7, 'F2', PDFC.teal, 1.1);
+    y += 12;
+    if(it.note){
+      pdfWrap(it.note, 7.2, true, CW).forEach(function(l){ txt(l, M, y, 7.2, 'F3', PDFC.grey); y += 9.4; });
+    }
+    y += 8;
+
+    for(let i = 0; i < have.length; i += 2){
+      const row = have.slice(i, i + 2);
+      need(cellH + capH);
+      row.forEach(function(s, ci){
+        const x = M + ci * (cellW + gap);
+        rr(x, y, cellW, cellH, 3, PDFC.ink);
+        const rec = addImg(s.photo);
+        let w = cellW - 6, h = w * rec.h / rec.w;
+        if(h > cellH - 6){ h = cellH - 6; w = h * rec.w / rec.h; }
+        placeImg(rec, x + (cellW - w) / 2, y + (cellH - h) / 2, w, h);
+        txt(pdfShort(s.n + '  ·  ' + s.t, 44), x, y + cellH + 5, 6.5, 'F1', PDFC.ink);
+      });
+      y += cellH + capH;
+    }
+
+    /* anything not taken stays on the sheet as a line, not a hole */
+    if(miss.length){
+      const lines = pdfWrap('Not taken — ' + miss.map(function(s){ return s.n + ' ' + s.t; }).join('  ·  '), 7.6, true, CW - 4);
+      need(lines.length * 10 + 8);
+      lines.forEach(function(l){ txt(l, M, y, 7.6, 'F3', PDFC.grey); y += 10; });
+      y += 6;
+    }
+    y += 4;
+  }
   function signOff(){
     need(76);
     y += 8;
@@ -2240,6 +2395,7 @@ function pdfBuild(spec){
     else if(it.kind === 'para') para(it);
     else if(it.kind === 'shot') shot(it);
     else if(it.kind === 'shotrow') shotRow(it);
+    else if(it.kind === 'shotgroup') shotGroup(it);
     else if(it.head) head(it.head, it.right);
   });
   signOff();
@@ -2363,15 +2519,36 @@ function pdfSpecCommission(job){
     items.push({ head: 'Not verified on site', right: open.length + ' step' + (open.length > 1 ? 's' : '') });
     items.push({ kind: 'para', text: open.map(function(t){ return '• ' + t; }).join('\n') });
   }
+
+  /* the fifteen mandatory photographs, grouped as the checklist groups them */
+  const shots = shotsOf(job);
+  const shotTaken = shotsTaken(job);
+  items.push({ head: KB.photoSheet.title, right: shotTaken + ' of ' + SHOT_TOTAL + ' taken' });
+  KB.photoSheet.groups.forEach(function(g){
+    items.push({
+      kind: 'shotgroup',
+      key: g.key,
+      title: g.title,
+      note: g.note || '',
+      slots: g.items.map(function(it){ return { n: it.n, t: it.t, photo: shots[it.n] || '' }; })
+    });
+  });
+
+  const stepsOk = p.done === p.tot;
+  const shotsOk = shotTaken === SHOT_TOTAL;
+  let statusLine;
+  if(stepsOk && shotsOk) statusLine = 'Every step was checked and all ' + SHOT_TOTAL + ' installation photographs are attached. This sheet is the handover and warranty record for this system.';
+  else if(!stepsOk && !shotsOk) statusLine = (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked, and ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photographs are missing. Both are marked further on so service knows what is not there.';
+  else if(!stepsOk) statusLine = (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked. They are listed at the end so service knows what was not verified.';
+  else statusLine = 'Every step was checked, but ' + (SHOT_TOTAL - shotTaken) + ' of the ' + SHOT_TOTAL + ' installation photographs were not taken. The empty frames show which ones service still needs.';
+
   return {
     title: 'Commissioning record',
     subtitle: job.model + (job.battOn ? ' · ' + job.battModel : ' · no battery fitted'),
     ref: String(job.id || '').slice(-6).toUpperCase(),
     date: dayLabel(job.created),
-    status: p.done === p.tot ? 'ok' : 'warn',
-    intro: p.done === p.tot
-      ? 'Every step was checked on site. This sheet is the handover and warranty record for this system.'
-      : (p.tot - p.done) + ' of ' + p.tot + ' steps were not checked. They are listed at the end so service knows what was not verified.',
+    status: (stepsOk && shotsOk) ? 'ok' : 'warn',
+    intro: statusLine,
     meta: [
       ['Site', job.site || 'Unnamed site'],
       ['Inverter', job.model],
@@ -2384,9 +2561,9 @@ function pdfSpecCommission(job){
     ],
     stats: [
       ['Steps checked', p.done + ' / ' + p.tot],
-      ['Photos', String(photos)],
+      ['Photos (steps+list)', String(photos) + ' + ' + shotTaken],
       ['Notes', String(notes)],
-      ['Status', p.done === p.tot ? 'Complete' : 'Open steps']
+      ['Status', (stepsOk && shotsOk) ? 'Complete' : (stepsOk ? 'Photos missing' : 'Open steps')]
     ],
     items: items,
     author: [me.name, me.company].filter(Boolean).join(' — '),
